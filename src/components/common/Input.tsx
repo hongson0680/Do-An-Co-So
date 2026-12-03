@@ -29,44 +29,34 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="block text-sm font-medium text-gray-700 mb-1"
+            className="mb-1.5 block text-xs font-semibold text-slate-700"
           >
             {label}
           </label>
         )}
         <div className="relative">
           {leftIcon && (
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
               {leftIcon}
             </div>
           )}
           <input
             ref={ref}
             id={inputId}
-            className={`
-              block w-full rounded-lg border px-3 py-2 text-gray-900 placeholder-gray-400
-              focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
-              disabled:bg-gray-100 disabled:cursor-not-allowed
-              ${leftIcon ? 'pl-10' : ''}
-              ${rightIcon ? 'pr-10' : ''}
-              ${
-                error
-                  ? 'border-red-500 focus:ring-red-500'
-                  : 'border-gray-300'
-              }
-              ${className}
-            `}
+            className={`qltd-control block h-10 w-full border bg-white px-3 text-sm text-slate-900 placeholder-slate-400 transition-[border-color,box-shadow,background-color] duration-150 motion-transition focus-visible:border-jade-500 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-jade-500 disabled:cursor-not-allowed disabled:bg-slate-100 ${leftIcon ? 'pl-10' : ''} ${rightIcon ? 'pr-10' : ''} ${error ? 'border-red-600' : 'border-[#c3cfd9]'}`}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${inputId}-error` : helperText ? `${inputId}-helper` : undefined}
             {...props}
           />
           {rightIcon && (
-            <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-gray-400">
+            <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
               {rightIcon}
             </div>
           )}
         </div>
-        {error && <p className="mt-1 text-sm text-red-500">{error}</p>}
+        {error && <p id={`${inputId}-error`} className="motion-safe:animate-[validation-reveal_180ms_var(--ease-enter)] mt-1.5 text-xs font-medium text-[#8f1d14]" role="alert">{error}</p>}
         {helperText && !error && (
-          <p className="mt-1 text-sm text-gray-500">{helperText}</p>
+          <p id={`${inputId}-helper`} className="mt-1.5 text-xs text-slate-500">{helperText}</p>
         )}
       </div>
     );

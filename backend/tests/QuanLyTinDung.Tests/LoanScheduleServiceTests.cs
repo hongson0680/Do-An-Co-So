@@ -121,17 +121,35 @@ public class LoanScheduleServiceTests
     }
 
     [Fact]
-    public void BuildSchedule_KyHanKhongHopLe_PhaiCoItNhatMotKy()
+    public void BuildSchedule_NgayDaoHanKhongLớnHonNgayBatDau_PhaiThrow()
     {
-        // Ngày đáo hạn <= ngày bắt đầu → vẫn phải ra 1 kỳ, không chia cho 0
-        var (ky, _) = _service.BuildSchedule(
+        // Ngày đáo hạn <= ngày bắt đầu là input sai — phải báo lỗi, không tự
+        // sửa thành 1 kỳ (khi đó số tiền sai vẫn chảy vào lịch trả nợ).
+        Assert.Throws<ArgumentOutOfRangeException>(() => _service.BuildSchedule(
             tienGoc: 1_000_000m,
             laiSuatNam: 0.10m,
             ngayBatDau: NgayBatDau(),
-            ngayDaoHan: NgayBatDau());
+            ngayDaoHan: NgayBatDau()));
+    }
 
-        Assert.Single(ky);
-        Assert.Equal(1_000_000m, ky[0].GocPhaiTra);
+    [Fact]
+    public void BuildSchedule_TienGocAm_PhaiThrow()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => _service.BuildSchedule(
+            tienGoc: -5_000_000m,
+            laiSuatNam: 0.10m,
+            ngayBatDau: NgayBatDau(),
+            ngayDaoHan: new DateTime(2024, 6, 1)));
+    }
+
+    [Fact]
+    public void BuildSchedule_LaiSuatAm_PhaiThrow()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => _service.BuildSchedule(
+            tienGoc: 5_000_000m,
+            laiSuatNam: -0.05m,
+            ngayBatDau: NgayBatDau(),
+            ngayDaoHan: new DateTime(2024, 6, 1)));
     }
 
     [Fact]

@@ -33,8 +33,12 @@ public class LoanScheduleService : ILoanScheduleService
         var months = ((ngayDaoHan.Year - ngayBatDau.Year) * 12)
                    + (ngayDaoHan.Month - ngayBatDau.Month);
 
-        if (months <= 0) months = 1; // bảo vệ chia cho 0
-        if (tienGoc < 0) tienGoc = 0;
+        if (tienGoc < 0)
+            throw new ArgumentOutOfRangeException(nameof(tienGoc), "Tiền gốc không được âm.");
+        if (laiSuatNam < 0)
+            throw new ArgumentOutOfRangeException(nameof(laiSuatNam), "Lãi suất không được âm.");
+        if (ngayDaoHan <= ngayBatDau)
+            throw new ArgumentOutOfRangeException(nameof(ngayDaoHan), "Ngày đáo hạn phải sau ngày bắt đầu.");
 
         var laiSuatThang = laiSuatNam / 12m;
         var gocMoiKy = Math.Round(tienGoc / months, 2);

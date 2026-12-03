@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Lock, User } from 'lucide-react';
+import { Eye, EyeOff, Lock, User, ShieldCheck, Landmark } from 'lucide-react';
 import { authApi, LoginRequest } from '../../../api/auth.api';
 import { useAuthStore } from '../../../stores/auth.store';
 import Button from '../../../components/common/Button';
@@ -25,7 +25,7 @@ const Login = () => {
     try {
       const response = await authApi.login(formData);
       setAuth(response.data.user, response.data.token, response.data.refreshToken);
-      navigate('/dashboard');
+      navigate('/');
     } catch (err: unknown) {
       const error = err as { response?: { data?: { message?: string } } };
       setError(error.response?.data?.message || 'Đăng nhập thất bại');
@@ -35,69 +35,98 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-blue-600 rounded-xl flex items-center justify-center mx-auto mb-4">
-            <span className="text-2xl font-bold text-white">Q</span>
+    <div className="flex min-h-screen bg-paper">
+      {/* Brand panel */}
+      <div className="hidden w-[46%] flex-col justify-between bg-ink p-10 text-white lg:flex xl:p-14">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center bg-jade-600 text-lg font-bold">Q</span>
+          <div>
+            <strong className="block text-sm tracking-tight">QLTD Bank</strong>
+            <span className="block text-[11px] font-medium text-slate-500">Credit operations</span>
           </div>
-          <h1 className="text-2xl font-bold text-gray-800">QLTD Bank</h1>
-          <p className="text-gray-500 mt-1">Hệ thống Quản lý Tín dụng</p>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">
-              {error}
-            </div>
-          )}
+        <div className="max-w-md">
+          <p className="flex items-center gap-2 text-sm font-medium text-jade-400">
+            <Landmark size={14} /> Không gian vận hành tín dụng
+          </p>
+          <h1 className="mt-5 text-4xl font-semibold leading-[1.1] tracking-[-0.03em] xl:text-5xl">
+            Một quyết định tốt bắt đầu từ một hệ thống rõ ràng.
+          </h1>
+          <p className="mt-6 max-w-sm text-sm leading-7 text-slate-400">
+            Kết nối dữ liệu, con người và quy trình trong một trải nghiệm được thiết kế cho những công việc quan trọng.
+          </p>
+        </div>
 
-          <Input
-            label="Tên đăng nhập"
-            placeholder="Nhập tên đăng nhập"
-            value={formData.tenDangNhap}
-            onChange={(e) =>
-              setFormData({ ...formData, tenDangNhap: e.target.value })
-            }
-            leftIcon={<User size={18} />}
-            required
-          />
+        <div className="flex items-center gap-5 text-xs text-slate-500">
+          <span className="flex items-center gap-2"><ShieldCheck size={14} /> Bảo mật theo vai trò</span>
+          <span>Phiên bản 1.0.0</span>
+        </div>
+      </div>
 
-          <div className="relative">
-            <Input
-              label="Mật khẩu"
-              type={showPassword ? 'text' : 'password'}
-              placeholder="Nhập mật khẩu"
-              value={formData.matKhau}
-              onChange={(e) =>
-                setFormData({ ...formData, matKhau: e.target.value })
-              }
-              leftIcon={<Lock size={18} />}
-              required
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-9 text-gray-400 hover:text-gray-600"
-            >
-              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
+      {/* Form panel */}
+      <div className="flex flex-1 items-center justify-center p-5 sm:p-8">
+        <div className="w-full max-w-sm">
+          <button type="button" onClick={() => navigate('/')} className="mb-8 flex items-center gap-3 text-left lg:hidden">
+            <span className="flex h-10 w-10 items-center justify-center bg-jade-600 text-lg font-bold text-white">Q</span>
+            <span>
+              <strong className="block text-sm text-slate-900">QLTD Bank</strong>
+              <span className="block text-[11px] font-medium text-slate-500">Credit operations</span>
+            </span>
+          </button>
+
+          <div className="mb-7">
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-slate-950">Chào mừng trở lại</h1>
+            <p className="mt-2 text-[13px] leading-6 text-slate-500">
+              Đăng nhập để tiếp tục công việc trong không gian phù hợp với vai trò của bạn.
+            </p>
           </div>
 
-          <Button
-            type="submit"
-            className="w-full"
-            loading={loading}
-          >
-            Đăng nhập
-          </Button>
-        </form>
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            {error && (
+              <div className="rounded-md border border-red-200 bg-red-50 px-3.5 py-3 text-[13px] text-[#8f1d14]" role="alert">
+                {error}
+              </div>
+            )}
 
-        {/* Footer */}
-        <div className="mt-6 text-center text-sm text-gray-500">
-          <p>Phiên bản 1.0.0</p>
+            <Input
+              label="Tên đăng nhập"
+              placeholder="Nhập tên đăng nhập"
+              value={formData.tenDangNhap}
+              onChange={(e) => setFormData({ ...formData, tenDangNhap: e.target.value })}
+              leftIcon={<User size={16} />}
+              required
+              autoFocus
+            />
+
+            <div className="relative">
+              <Input
+                label="Mật khẩu"
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Nhập mật khẩu"
+                value={formData.matKhau}
+                onChange={(e) => setFormData({ ...formData, matKhau: e.target.value })}
+                leftIcon={<Lock size={16} />}
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-[34px] text-slate-400 transition-colors hover:text-slate-600"
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+
+            <Button type="submit" variant="secondary" className="w-full" loading={loading}>
+              Đăng nhập
+            </Button>
+          </form>
+
+          <p className="mt-6 flex items-center gap-2 text-xs text-slate-400">
+            <ShieldCheck size={13} className="text-jade-600" /> Phiên làm việc được bảo vệ
+          </p>
         </div>
       </div>
     </div>

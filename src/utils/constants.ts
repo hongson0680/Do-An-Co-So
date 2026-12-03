@@ -25,6 +25,23 @@ export const TRANG_THAI_HO_SO = {
   DA_DONG: { label: 'Đã đóng', color: 'gray' },
 } as const;
 
+// Các trạng thái được phép chuyển đến từ mỗi trạng thái hồ sơ vay.
+// Mirror của HoSoVayStateMachine phía backend (PUT /hosovay/{id}/trang-thai
+// sẽ trả 400 nếu frontend cho chọn sai).
+export const LUC_TRANG_THAI_CHO_PHEP: Record<keyof typeof TRANG_THAI_HO_SO, (keyof typeof TRANG_THAI_HO_SO)[]> = {
+  MOI: ['DA_NOP', 'DANG_XEM_XET', 'TU_CHOI'],
+  DA_NOP: ['DANG_XEM_XET', 'DANG_THAM_DINH', 'TU_CHOI'],
+  DANG_XEM_XET: ['DU_TAI_LIEU', 'DANG_THAM_DINH', 'TU_CHOI'],
+  DU_TAI_LIEU: ['DANG_THAM_DINH', 'TU_CHOI'],
+  DANG_THAM_DINH: ['CHO_PHE_DUYET', 'TU_CHOI'],
+  CHO_PHE_DUYET: ['DA_PHE_DUYET', 'TU_CHOI'],
+  DA_PHE_DUYET: ['DA_LAP_HOP_DONG'],
+  DA_LAP_HOP_DONG: ['DA_GIAI_NGAN'],
+  DA_GIAI_NGAN: ['DA_DONG'],
+  TU_CHOI: [],
+  DA_DONG: [],
+}
+
 export const TRANG_THAI_HOP_DONG = {
   HOAT_DONG: { label: 'Hoạt động', color: 'green' },
   QUA_HAN: { label: 'Quá hạn', color: 'yellow' },

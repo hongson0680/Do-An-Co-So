@@ -156,6 +156,35 @@ public class ThanhToanController : ControllerBase
         var phuongThuc = (dto.PhuongThucThanhToan ?? "TIEN_MAT").Trim().ToUpper();
         if (string.IsNullOrEmpty(phuongThuc)) phuongThuc = "TIEN_MAT";
 
+        // 3. Validate phân bổ & chặn overpayment (trước khi ghi DB)
+        if (dto.SoTienApGoc < 0 || dto.SoTienApLai < 0 || dto.SoTienApPhi < 0)
+        {
+            return BadRequest(new { message = "Phân bổ tiền (gốc/lãi/phí) không được âm" });
+        }
+        if (dto.SoTienApGoc + dto.SoTienApLai + dto.SoTienApPhi > dto.SoTienDaTra)
+        {
+            return BadRequest(new { message = "Tổng tiền phân bổ (gốc + lãi + phí) vượt số tiền đã trả" });
+        }
+
+        var tongDaTraTruoc = await _context.ThanhToans
+            .Where(t => t.MaLichTraNo == dto.MaLichTraNo)
+            .SumAsync(t => t.SoTienDaTra);
+        var tongPhaiTraKy = lichTraNo.GocPhaiTra + lichTraNo.LaiPhaiTra + lichTraNo.PhiPhat;
+        var conLaiTra = Math.Max(tongPhaiTraKy - tongDaTraTruoc, 0m);
+        if (dto.SoTienDaTra > conLaiTra)
+        {
+            return BadRequest(new { message = $"Số tiền thanh toán vượt số còn nợ của kỳ {lichTraNo.KyThanhToan}: còn {conLaiTra:N0}đ" });
+        }
+
+        var daApGocTruoc = await _context.ThanhToans
+            .Where(t => t.MaLichTraNo == dto.MaLichTraNo)
+            .SumAsync(t => t.SoTienApGoc);
+        var gocConLai = Math.Max(lichTraNo.GocPhaiTra - daApGocTruoc, 0m);
+        if (dto.SoTienApGoc > gocConLai)
+        {
+            return BadRequest(new { message = $"Gốc áp dụng vượt gốc còn lại của kỳ {lichTraNo.KyThanhToan}: còn {gocConLai:N0}đ" });
+        }
+
         // 4. Tạo bản ghi thanh toán (kèm GUID để tránh trùng UNIQUE ma_giao_dich khi
         //    sinh theo giây — 2 giao dịch trong cùng 1 giây)
         var thanhToan = new ThanhToan
@@ -184,10 +213,6 @@ public class ThanhToanController : ControllerBase
             using var transaction = await _context.Database.BeginTransactionAsync();
 
             // Tính trạng thái kỳ trả nợ SAU giao dịch này (chưa SaveChanges).
-            var tongDaTraTruoc = await _context.ThanhToans
-                .Where(t => t.MaLichTraNo == dto.MaLichTraNo)
-                .SumAsync(t => t.SoTienDaTra);
-            var tongPhaiTraKy = lichTraNo.GocPhaiTra + lichTraNo.LaiPhaiTra + lichTraNo.PhiPhat;
             var tongDaTraSau = tongDaTraTruoc + dto.SoTienDaTra;
 
             if (tongDaTraSau >= tongPhaiTraKy)

@@ -241,7 +241,13 @@ public class HopDongController : ControllerBase
 
         foreach (var ky in kyTraNo)
         {
-            ky.MaHopDong = hopDong.MaHopDong;
+            // Gán navigation property (KHÔNG gán trực tiếp MaHopDong).
+            // Lý do: hợp đồng ở đây mới Add vào change tracker, MaHopDong do DB
+            // sinh khi INSERT nên vẫn = 0. Gán scalar ky.MaHopDong = 0 sẽ khiến
+            // lich_tra_no insert với ma_hop_dong = 0 → vi phạm FK_lichtra_hopdong.
+            // Khi gán navigation, EF tự insert hợp đồng trước, lấy key thật rồi
+            // fix-up FK cho các kỳ trả nợ.
+            ky.HopDongVay = hopDong;
             _context.LichTraNos.Add(ky);
         }
 

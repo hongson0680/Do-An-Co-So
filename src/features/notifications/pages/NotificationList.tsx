@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Bell, Filter, CheckCheck, Trash2, Inbox, Check } from 'lucide-react';
+import { Bell, CheckCheck, Trash2, Inbox, Check, FileText } from 'lucide-react';
 import { thongBaoApi, ThongBao, ThongBaoThongKe } from '../../../api/thongbao.api';
 import Button from '../../../components/common/Button';
 import Select from '../../../components/common/Select';
@@ -84,15 +84,14 @@ const NotificationList = () => {
     : [];
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Bell className="w-6 h-6 text-blue-600" />
-          <h1 className="text-2xl font-bold text-gray-800">Thông báo của tôi</h1>
+    <div className="space-y-5">
+      <div className="flex flex-col justify-between gap-5 border-b border-slate-200 pb-6 sm:flex-row sm:items-end motion-safe:animate-[page-enter_200ms_var(--ease-enter)]">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-slate-950 sm:text-[28px]">Thông báo của tôi</h1>
+          <p className="mt-1.5 text-[13px] text-slate-500">Theo dõi cập nhật nghiệp vụ và các hồ sơ cần chú ý.</p>
         </div>
         {stats && stats.chuaDoc > 0 && (
-          <Button leftIcon={<CheckCheck size={18} />} onClick={handleMarkAllAsRead}>
+          <Button leftIcon={<CheckCheck size={16} />} onClick={handleMarkAllAsRead}>
             Đọc tất cả ({stats.chuaDoc})
           </Button>
         )}
@@ -100,18 +99,18 @@ const NotificationList = () => {
 
       {/* Stats */}
       {stats && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white rounded-xl shadow-sm p-5 border border-gray-100">
-            <p className="text-gray-500 text-sm">Tổng thông báo</p>
-            <p className="text-2xl font-bold text-gray-800 mt-1">{stats.tongSoThongBao}</p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="rounded-lg border border-[#e3eaf2] bg-white p-5">
+            <p className="text-xs font-medium text-slate-500">Tổng thông báo</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-slate-950">{stats.tongSoThongBao}</p>
           </div>
-          <div className="bg-white rounded-xl shadow-sm p-5 border border-gray-100">
-            <p className="text-gray-500 text-sm">Chưa đọc</p>
-            <p className="text-2xl font-bold text-red-600 mt-1">{stats.chuaDoc}</p>
+          <div className="rounded-lg border border-[#e3eaf2] bg-white p-5">
+            <p className="text-xs font-medium text-slate-500">Chưa đọc</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-[#b42318]">{stats.chuaDoc}</p>
           </div>
-          <div className="bg-white rounded-xl shadow-sm p-5 border border-gray-100">
-            <p className="text-gray-500 text-sm">Đã đọc</p>
-            <p className="text-2xl font-bold text-green-600 mt-1">
+          <div className="rounded-lg border border-[#e3eaf2] bg-white p-5">
+            <p className="text-xs font-medium text-slate-500">Đã đọc</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-emerald-600">
               {stats.tongSoThongBao - stats.chuaDoc}
             </p>
           </div>
@@ -119,12 +118,11 @@ const NotificationList = () => {
       )}
 
       {/* Filters */}
-      <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
-        <div className="flex items-center gap-2 mb-3">
-          <Filter size={16} className="text-gray-500" />
-          <h3 className="font-medium text-gray-700">Bộ lọc</h3>
+      <div className="border-y border-slate-200 bg-slate-50/70 px-4 py-4 sm:px-5">
+        <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-slate-500">
+          Lọc thông báo
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Select
             label="Trạng thái"
             value={filterChuaDoc}
@@ -145,51 +143,62 @@ const NotificationList = () => {
       </div>
 
       {/* List */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100">
+      <div className="overflow-hidden rounded-lg border border-[#e3eaf2] bg-white motion-safe:animate-[page-enter_280ms_140ms_both]">
+        <div className="flex items-center justify-between border-b border-[#eef2f7] px-5 py-4">
+          <div>
+            <h2 className="text-[15px] font-semibold text-slate-950">Hộp thư nghiệp vụ</h2>
+            <p className="mt-0.5 text-xs text-slate-500">{pagination.totalCount.toLocaleString('vi-VN')} thông báo</p>
+          </div>
+          <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-500">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 motion-safe:animate-pulse" /> Cập nhật theo thời gian
+          </span>
+        </div>
         {loading ? (
           <Loading text="Đang tải thông báo..." />
         ) : notifications.length === 0 ? (
-          <div className="p-12 text-center text-gray-500">
-            <Inbox size={48} className="mx-auto mb-3 text-gray-300" />
-            <p className="font-medium">Không có thông báo nào</p>
-            <p className="text-sm text-gray-400 mt-1">Các thông báo mới sẽ xuất hiện tại đây</p>
+          <div className="flex flex-col items-center px-4 py-14 text-center">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+              <Inbox size={20} />
+            </div>
+            <p className="text-sm font-medium text-slate-700">Không có thông báo nào</p>
+            <p className="mt-1 text-[13px] text-slate-400">Các thông báo mới sẽ xuất hiện tại đây</p>
           </div>
         ) : (
           <>
-            <ul className="divide-y divide-gray-100">
+            <ul className="divide-y divide-[#f0f4f8]">
               {notifications.map((n) => (
                 <li
                   key={n.maThongBao}
-                  className={`p-4 hover:bg-gray-50 transition-colors ${
-                    !n.daDoc ? 'bg-blue-50/30' : ''
+                  className={`p-4 transition-colors hover:bg-slate-50 ${
+                    !n.daDoc ? 'bg-jade-50/30' : ''
                   }`}
                 >
                   <div className="flex gap-3">
                     <div
-                      className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
-                        n.daDoc ? 'bg-gray-100 text-gray-500' : 'bg-blue-100 text-blue-600'
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                        n.daDoc ? 'bg-slate-100 text-slate-500' : 'bg-jade-100 text-jade-700'
                       }`}
                     >
-                      <Bell size={18} />
+                      <Bell size={16} />
                     </div>
-                    <div className="flex-1 min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
-                        <p className={`text-sm ${!n.daDoc ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>
+                        <p className={`text-[13px] ${!n.daDoc ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>
                           {n.tieuDe}
                           {!n.daDoc && (
-                            <span className="ml-2 inline-block w-2 h-2 rounded-full bg-blue-500" />
+                            <span className="ml-2 inline-block h-2 w-2 rounded-full bg-jade-500 align-middle" />
                           )}
                         </p>
-                        <span className="text-xs text-gray-400 whitespace-nowrap">{formatDateTime(n.ngayGui)}</span>
+                        <span className="shrink-0 text-xs text-slate-400">{formatDateTime(n.ngayGui)}</span>
                       </div>
-                      <p className="text-sm text-gray-600 mt-1">{n.noiDung}</p>
-                      <div className="flex items-center gap-3 mt-2">
+                      <p className="mt-1 text-[13px] text-slate-500">{n.noiDung}</p>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
                         {n.maHoSoHienThi && (
-                          <span className="text-xs text-indigo-600 font-mono bg-indigo-50 px-2 py-0.5 rounded">
-                            📎 {n.maHoSoHienThi}
+                          <span className="inline-flex items-center gap-1 rounded bg-navy-50 px-2 py-0.5 text-xs font-medium text-navy-700">
+                            <FileText size={11} /> {n.maHoSoHienThi}
                           </span>
                         )}
-                        <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded">
+                        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
                           {n.loai}
                         </span>
                         <div className="flex-1" />
@@ -198,16 +207,17 @@ const NotificationList = () => {
                             size="sm"
                             variant="outline"
                             onClick={() => handleMarkAsRead(n.maThongBao)}
-                            leftIcon={<Check size={12} />}
+                            leftIcon={<Check size={13} />}
                           >
                             Đã đọc
                           </Button>
                         )}
                         <Button
                           size="sm"
-                          variant="outline"
+                          variant="ghost"
                           onClick={() => handleDelete(n.maThongBao)}
-                          leftIcon={<Trash2 size={12} />}
+                          leftIcon={<Trash2 size={13} />}
+                          className="text-[#b42318] hover:bg-red-50"
                         >
                           Xóa
                         </Button>
@@ -219,9 +229,9 @@ const NotificationList = () => {
             </ul>
 
             {/* Pagination */}
-            <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 text-sm">
-              <span className="text-gray-500">
-                Tổng {pagination.totalCount.toLocaleString()} thông báo
+            <div className="flex flex-col items-center justify-between gap-2 border-t border-[#eef2f7] px-5 py-3 sm:flex-row">
+              <span className="text-[13px] text-slate-500">
+                Tổng {pagination.totalCount.toLocaleString('vi-VN')} thông báo
               </span>
               <div className="flex items-center gap-2">
                 <Button
@@ -232,7 +242,7 @@ const NotificationList = () => {
                 >
                   Trước
                 </Button>
-                <span className="text-gray-700 px-3">
+                <span className="px-2 text-[13px] text-slate-700">
                   Trang {pagination.pageNumber} / {Math.max(1, Math.ceil(pagination.totalCount / pagination.pageSize))}
                 </span>
                 <Button

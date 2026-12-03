@@ -25,21 +25,20 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'inline-flex items-center justify-center font-medium rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed';
+      'inline-flex items-center justify-center rounded-control font-semibold tracking-[-0.01em] transition-[color,background-color,border-color,box-shadow,transform] duration-150 motion-transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100';
 
     const variants = {
-      primary: 'bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-500',
-      secondary: 'bg-gray-600 text-white hover:bg-gray-700 focus:ring-gray-500',
-      danger: 'bg-red-600 text-white hover:bg-red-700 focus:ring-red-500',
-      outline:
-        'border-2 border-gray-300 text-gray-700 hover:bg-gray-50 focus:ring-gray-500',
-      ghost: 'text-gray-600 hover:bg-gray-100 focus:ring-gray-500',
+      primary: 'bg-jade-600 text-white hover:bg-jade-700 active:bg-jade-800',
+      secondary: 'bg-navy-800 text-white hover:bg-navy-900 active:bg-ink',
+      danger: 'bg-[#b42318] text-white hover:bg-[#8f1d14] active:bg-[#70140d]',
+      outline: 'border border-[#d3dde6] bg-white text-navy-800 hover:border-jade-500 hover:text-jade-700',
+      ghost: 'text-navy-800 hover:bg-navy-50',
     };
 
     const sizes = {
-      sm: 'px-3 py-1.5 text-sm',
-      md: 'px-4 py-2 text-base',
-      lg: 'px-6 py-3 text-lg',
+      sm: 'h-8 px-3 text-[13px]',
+      md: 'h-10 px-4 text-sm',
+      lg: 'h-12 px-6 text-base',
     };
 
     return (
@@ -50,7 +49,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         {...props}
       >
         {loading ? (
-          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
         ) : leftIcon ? (
           <span className="mr-2">{leftIcon}</span>
         ) : null}

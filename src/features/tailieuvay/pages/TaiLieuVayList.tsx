@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { FileText, Plus, Edit2, Trash2, Filter, ChevronRight, ExternalLink } from 'lucide-react';
+import { FileText, Plus, Edit2, Trash2, ChevronRight, ExternalLink } from 'lucide-react';
 import { taiLieuVayApi, TaiLieuVay, CreateTaiLieuVayDTO, LOAI_TAI_LIEU, TRANG_THAI_XAC_MINH } from '../../../api/tailieuvay.api';
 import { hoSoVayApi, HoSoVay } from '../../../api/hosovay.api';
 import Table, { Pagination } from '../../../components/common/Table';
@@ -9,6 +9,10 @@ import Select from '../../../components/common/Select';
 import Modal from '../../../components/common/Modal';
 import StatusBadge from '../../../components/common/StatusBadge';
 import Loading from '../../../components/common/Loading';
+import PageHeader from '../../../components/common/PageHeader';
+import SectionCard from '../../../components/common/SectionCard';
+import StatTile from '../../../components/common/StatTile';
+import FilterBar from '../../../components/common/FilterBar';
 import { formatDateTime } from '../../../utils/formatters';
 import { PERM } from '../../../utils/permissions';
 import { usePermission } from '../../../hooks/usePermission';
@@ -145,7 +149,7 @@ const TaiLieuVayList = () => {
     {
       key: 'maHoSo',
       title: 'Hồ sơ',
-      render: (r: TaiLieuVay) => <span className="font-medium text-blue-600">{r.maHoSoHienThi}</span>,
+      render: (r: TaiLieuVay) => <span className="font-medium text-jade-700">{r.maHoSoHienThi}</span>,
     },
     { key: 'loaiTaiLieu', title: 'Loại tài liệu' },
     {
@@ -156,12 +160,12 @@ const TaiLieuVayList = () => {
           href={r.duongDanTapTin}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-blue-600 hover:underline flex items-center gap-1"
+          className="text-jade-700 hover:underline flex items-center gap-1"
           title="Mở file"
         >
           <FileText size={14} />
           {r.tenTapTin}
-          <ExternalLink size={12} className="text-gray-400" />
+          <ExternalLink size={12} className="text-slate-400" />
         </a>
       ),
     },
@@ -176,7 +180,7 @@ const TaiLieuVayList = () => {
     {
       key: 'ngayTao',
       title: 'Ngày upload',
-      render: (r: TaiLieuVay) => <span className="text-xs text-gray-600">{formatDateTime(r.ngayTao)}</span>,
+      render: (r: TaiLieuVay) => <span className="text-xs text-slate-600">{formatDateTime(r.ngayTao)}</span>,
     },
     {
       key: 'actions',
@@ -188,11 +192,11 @@ const TaiLieuVayList = () => {
             <button
               type="button"
               onClick={() => openEdit(r)}
-              className="p-1 hover:bg-gray-100 rounded"
+              className="rounded-md p-1.5 text-jade-700 transition-colors hover:bg-slate-100"
               title="Sửa"
               aria-label="Sửa tài liệu"
             >
-              <Edit2 size={16} className="text-blue-600" />
+              <Edit2 size={16} className="text-jade-700" />
             </button>
           )}
           {can(PERM.DELETE_DOCUMENT) && (
@@ -215,25 +219,17 @@ const TaiLieuVayList = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <FileText className="w-6 h-6 text-blue-600" />
-          <h1 className="text-2xl font-bold text-gray-800">Quản lý tài liệu vay</h1>
-        </div>
-        {can(PERM.CREATE_DOCUMENT) && (
-          <Button leftIcon={<Plus size={18} />} onClick={openCreate}>
-            Thêm tài liệu
-          </Button>
-        )}
-      </div>
+      <PageHeader title="Tài liệu vay" subtitle="Quản lý tài liệu liên kết, phiên bản và trạng thái xác minh." actions={can(PERM.CREATE_DOCUMENT) ? <Button leftIcon={<Plus size={18} />} onClick={openCreate}>Thêm tài liệu</Button> : undefined} />
+
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <StatTile label="Tổng tài liệu" value={pagination.totalCount.toLocaleString('vi-VN')} hint="Theo bộ lọc hiện tại" />
+        <StatTile label="Đang hiển thị" value={docs.length} hint={`Trang ${pagination.pageNumber}`} variant="jade" />
+        <StatTile label="Liên kết hồ sơ" value={new Set(docs.map((doc) => doc.maHoSo)).size} hint="Trong trang hiện tại" variant="navy" />
+      </section>
 
       {/* Filters */}
-      <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
-        <div className="flex items-center gap-2 mb-3">
-          <Filter size={16} className="text-gray-500" />
-          <h3 className="font-medium text-gray-700">Bộ lọc</h3>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <FilterBar eyebrow="Bộ lọc tài liệu">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
           <Select
             label="Loại tài liệu"
             value={filterLoai}
@@ -259,10 +255,10 @@ const TaiLieuVayList = () => {
             options={[{ value: '', label: 'Tất cả' }, ...loanOptions]}
           />
         </div>
-      </div>
+      </FilterBar>
 
       {/* Table */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100">
+      <SectionCard title="Kho tài liệu" description={`${pagination.totalCount.toLocaleString('vi-VN')} tệp theo điều kiện lọc`} meta={<span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500"><span className="h-1.5 w-1.5 rounded-full bg-jade-500" />Tài liệu tín dụng</span>}>
         <Table columns={columns} data={docs} emptyText="Chưa có tài liệu nào" />
         <Pagination
           currentPage={pagination.pageNumber}
@@ -272,7 +268,7 @@ const TaiLieuVayList = () => {
           onPageChange={(page) => setPagination((p) => ({ ...p, pageNumber: page }))}
           onPageSizeChange={(size) => setPagination((p) => ({ ...p, pageSize: size, pageNumber: 1 }))}
         />
-      </div>
+      </SectionCard>
 
       {/* Modal */}
       <Modal
@@ -306,7 +302,7 @@ const TaiLieuVayList = () => {
             <div className="text-sm text-red-600">{loanError}</div>
           )}
           {!loanError && loanOptions.length === 0 && (
-            <div className="text-sm text-yellow-600">Chưa có hồ sơ vay nào. Vui lòng tạo hồ sơ vay trước khi thêm tài liệu.</div>
+            <div className="text-sm text-amber-700">Chưa có hồ sơ vay nào. Vui lòng tạo hồ sơ vay trước khi thêm tài liệu.</div>
           )}
           <Select
             label="Loại tài liệu *"

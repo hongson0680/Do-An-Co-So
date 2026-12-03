@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2 } from 'lucide-react';
+import { Plus, Edit2, Trash2, MapPinned, Phone, UsersRound } from 'lucide-react';
 import { chiNhanhApi, ChiNhanh, CreateChiNhanhDTO } from '../../../api/chinhanh.api';
 import Table from '../../../components/common/Table';
 import Button from '../../../components/common/Button';
@@ -7,6 +7,9 @@ import Input from '../../../components/common/Input';
 import Modal from '../../../components/common/Modal';
 import StatusBadge from '../../../components/common/StatusBadge';
 import Loading from '../../../components/common/Loading';
+import PageHeader from '../../../components/common/PageHeader';
+import SectionCard from '../../../components/common/SectionCard';
+import StatTile from '../../../components/common/StatTile';
 
 const BranchList = () => {
   const [branches, setBranches] = useState<ChiNhanh[]>([]);
@@ -108,8 +111,8 @@ const BranchList = () => {
     )},
     { key: 'actions', title: '', width: '100px', align: 'center' as const, render: (r: ChiNhanh) => (
       <div className="flex gap-2 justify-center">
-        <button onClick={() => handleEdit(r)} className="p-1 hover:bg-gray-100 rounded"><Edit2 size={16} className="text-blue-600" /></button>
-        <button onClick={() => handleDelete(r.maChiNhanh)} className="p-1 hover:bg-gray-100 rounded"><Trash2 size={16} className="text-red-600" /></button>
+        <button onClick={() => handleEdit(r)} className="rounded-md p-1.5 text-jade-700 transition-colors hover:bg-slate-100"><Edit2 size={16} /></button>
+        <button onClick={() => handleDelete(r.maChiNhanh)} className="rounded-md p-1.5 text-[#b42318] transition-colors hover:bg-red-50"><Trash2 size={16} /></button>
       </div>
     )},
   ];
@@ -118,13 +121,15 @@ const BranchList = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-800">Chi nhánh</h1>
-        <Button leftIcon={<Plus size={18} />} onClick={() => { setEditing(null); setModalOpen(true); }}>Thêm chi nhánh</Button>
-      </div>
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100">
+      <PageHeader title="Chi nhánh" subtitle="Quản lý điểm giao dịch, khu vực và đầu mối phụ trách." actions={<Button leftIcon={<Plus size={18} />} onClick={() => { setEditing(null); setModalOpen(true); }}>Thêm chi nhánh</Button>} />
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <StatTile label="Tổng chi nhánh" value={branches.length} hint="Mạng lưới hiện có" />
+        <StatTile label="Đang hoạt động" value={branches.filter((b) => b.trangThai === 'HOAT_DONG').length} hint="Điểm giao dịch mở" icon={<MapPinned size={15} />} variant="success" />
+        <StatTile label="Phân vùng" value={`${new Set(branches.map((b) => b.vungDiaLy).filter(Boolean)).size} khu vực`} hint="Theo dữ liệu chi nhánh" icon={<UsersRound size={15} />} variant="jade" />
+      </section>
+      <SectionCard title="Danh sách chi nhánh" description="Thông tin điểm giao dịch và người phụ trách" meta={<span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500"><Phone size={13} />Liên hệ trực tiếp</span>}>
         <Table columns={columns} data={branches} emptyText="Chưa có chi nhánh" />
-      </div>
+      </SectionCard>
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Sửa chi nhánh' : 'Thêm chi nhánh'} size="lg"
         footer={<><Button variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button><Button loading={saving} onClick={handleSave}>Lưu</Button></>}>
         <div className="grid grid-cols-2 gap-4">

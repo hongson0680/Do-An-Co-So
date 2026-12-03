@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Check, CheckCheck, Trash2, Inbox } from 'lucide-react';
+import { Bell, Check, CheckCheck, Trash2, Inbox, FileText } from 'lucide-react';
 import { thongBaoApi, ThongBao } from '../../api/thongbao.api';
 import { formatDateTime } from '../../utils/formatters';
 
@@ -10,7 +11,9 @@ const NotificationBell = () => {
   const [notifications, setNotifications] = useState<ThongBao[]>([]);
   const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [menuRect, setMenuRect] = useState({ top: 0, left: 0, width: 360 });
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   // Polling mỗi 30s để cập nhật badge
   useEffect(() => {
@@ -19,22 +22,43 @@ const NotificationBell = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // Click outside để đóng
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    if (open) {
-      document.addEventListener('mousedown', handleClickOutside);
-      return () => document.removeEventListener('mousedown', handleClickOutside);
-    }
-  }, [open]);
-
   // Load danh sách khi mở
   useEffect(() => {
     if (open) loadRecent();
+  }, [open]);
+
+  const measure = () => {
+    const btn = btnRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const width = Math.min(384, window.innerWidth - 24);
+    setMenuRect({
+      top: rect.bottom + 8,
+      left: Math.max(12, rect.right - width),
+      width,
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (open) measure();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onMousedown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (btnRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onMousedown);
+    document.addEventListener('keydown', onKeydown);
+    return () => {
+      document.removeEventListener('mousedown', onMousedown);
+      document.removeEventListener('keydown', onKeydown);
+    };
   }, [open]);
 
   const loadUnread = async () => {
@@ -83,8 +107,8 @@ const NotificationBell = () => {
     e.stopPropagation();
     try {
       await thongBaoApi.delete(id);
-      const removed = notifications.find((n) => n.maThongBao === id);
       setNotifications((prev) => prev.filter((n) => n.maThongBao !== id));
+      const removed = notifications.find((n) => n.maThongBao === id);
       if (removed && !removed.daDoc) setUnread((prev) => Math.max(0, prev - 1));
     } catch (err) {
       console.error('Failed to delete:', err);
@@ -97,10 +121,7 @@ const NotificationBell = () => {
       setNotifications((prev) => prev.map((x) => (x.maThongBao === n.maThongBao ? { ...x, daDoc: true } : x)));
       setUnread((prev) => Math.max(0, prev - 1));
     }
-    // Đóng dropdown
     setOpen(false);
-    // Nếu có liên kết hồ sơ → điều hướng tới đúng hồ sơ (trước đây điều hướng
-    // tới /loans không truyền id → không mở được hồ sơ cụ thể)
     if (n.maHoSo) {
       navigate(`/loans?maHoSo=${n.maHoSo}`);
     } else {
@@ -108,143 +129,144 @@ const NotificationBell = () => {
     }
   };
 
-  const getIconColor = (loai: string) => {
-    if (loai === 'DA_PHE_DUYET' || loai === 'APPROVE') return 'bg-green-100 text-green-600';
-    if (loai === 'TU_CHOI' || loai === 'REJECT') return 'bg-red-100 text-red-600';
-    return 'bg-blue-100 text-blue-600';
+  const getIconClasses = (loai: string) => {
+    if (loai === 'DA_PHE_DUYET' || loai === 'APPROVE') return 'bg-emerald-50 text-emerald-600';
+    if (loai === 'TU_CHOI' || loai === 'REJECT') return 'bg-red-50 text-[#b42318]';
+    return 'bg-jade-50 text-jade-700';
   };
 
+  const panel = open && createPortal(
+    <div
+      ref={menuRef}
+      style={{ position: 'fixed', top: menuRect.top, left: menuRect.left, width: menuRect.width, zIndex: 9999 }}
+      className="flex max-h-[min(600px,calc(100vh-90px))] flex-col overflow-hidden rounded-md border border-[#dfe6ee] bg-white shadow-menu motion-safe:animate-[menu-in_180ms_var(--ease-enter)]"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-[#eef2f7] px-4 py-3">
+        <h3 className="flex items-center gap-2 text-[13px] font-semibold text-slate-800">
+          <Bell size={15} className="text-slate-400" />
+          Thông báo
+          {unread > 0 && (
+            <span className="rounded bg-[#b42318] px-1.5 py-0.5 text-[11px] font-semibold text-white">{unread} mới</span>
+          )}
+        </h3>
+        {unread > 0 && (
+          <button
+            type="button"
+            onClick={handleMarkAllAsRead}
+            className="flex items-center gap-1 text-xs font-medium text-jade-700 transition-colors hover:text-jade-800"
+            title="Đánh dấu tất cả là đã đọc"
+          >
+            <CheckCheck size={14} /> Đọc tất cả
+          </button>
+        )}
+      </div>
+
+      {/* Body */}
+      <div className="flex-1 overflow-y-auto">
+        {loading ? (
+          <div className="p-8 text-center text-[13px] text-slate-500">Đang tải...</div>
+        ) : notifications.length === 0 ? (
+          <div className="flex flex-col items-center p-10 text-center text-slate-500">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+              <Inbox size={20} />
+            </div>
+            <p className="text-sm">Chưa có thông báo nào</p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-[#f0f4f8]">
+            {notifications.map((n) => (
+              <li
+                key={n.maThongBao}
+                onClick={() => handleClickNotification(n)}
+                className={`cursor-pointer p-3.5 transition-colors hover:bg-slate-50 ${!n.daDoc ? 'bg-jade-50/40' : ''}`}
+              >
+                <div className="flex gap-3">
+                  <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${n.daDoc ? 'bg-slate-100 text-slate-500' : getIconClasses(n.loai)}`}>
+                    <Bell size={15} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className={`text-[13px] ${!n.daDoc ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>
+                        {n.tieuDe}
+                      </p>
+                      {!n.daDoc && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-jade-500" />}
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500 line-clamp-2">{n.noiDung}</p>
+                    {n.maHoSoHienThi && (
+                      <p className="mt-1 flex items-center gap-1 text-xs font-medium text-jade-700">
+                        <FileText size={11} /> {n.maHoSoHienThi}
+                      </p>
+                    )}
+                    <div className="mt-1.5 flex items-center justify-between">
+                      <p className="text-xs text-slate-400">{formatDateTime(n.ngayGui)}</p>
+                      <div className="flex items-center gap-1">
+                        {!n.daDoc && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleMarkAsRead(n.maThongBao, e)}
+                            className="rounded p-1 transition-colors hover:bg-slate-200"
+                            title="Đánh dấu đã đọc"
+                            aria-label="Đánh dấu đã đọc"
+                          >
+                            <Check size={13} className="text-slate-500" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => handleDelete(n.maThongBao, e)}
+                          className="rounded p-1 transition-colors hover:bg-red-50"
+                          title="Xóa"
+                          aria-label="Xóa thông báo"
+                        >
+                          <Trash2 size={13} className="text-[#b42318]" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Footer */}
+      <div className="border-t border-[#eef2f7] bg-slate-50/60 px-4 py-2.5 text-center">
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            navigate('/notifications');
+          }}
+          className="text-[13px] font-medium text-jade-700 transition-colors hover:text-jade-800"
+        >
+          Xem tất cả thông báo →
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
+
   return (
-    <div className="relative" ref={dropdownRef}>
-      {/* Bell button */}
+    <>
       <button
+        ref={btnRef}
         type="button"
         onClick={() => setOpen(!open)}
-        className="p-2 hover:bg-gray-100 rounded-lg relative"
+        className="relative flex h-10 w-10 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100"
         aria-label="Thông báo"
         title="Thông báo"
       >
-        <Bell size={20} className="text-gray-600" />
+        <Bell size={19} />
         {unread > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-semibold rounded-full flex items-center justify-center">
+          <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#b42318] px-1 text-[10px] font-semibold text-white">
             {unread > 99 ? '99+' : unread}
           </span>
         )}
       </button>
-
-      {/* Dropdown */}
-      {open && (
-        <div className="absolute right-0 mt-2 w-96 max-h-[600px] bg-white rounded-lg shadow-xl border border-gray-200 z-50 flex flex-col">
-          {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b">
-            <h3 className="font-semibold text-gray-800 flex items-center gap-2">
-              <Bell size={16} />
-              Thông báo
-              {unread > 0 && (
-                <span className="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full">{unread} mới</span>
-              )}
-            </h3>
-            {unread > 0 && (
-              <button
-                type="button"
-                onClick={handleMarkAllAsRead}
-                className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1"
-                title="Đánh dấu tất cả là đã đọc"
-              >
-                <CheckCheck size={14} /> Đọc tất cả
-              </button>
-            )}
-          </div>
-
-          {/* Body */}
-          <div className="flex-1 overflow-y-auto">
-            {loading ? (
-              <div className="p-8 text-center text-sm text-gray-500">Đang tải...</div>
-            ) : notifications.length === 0 ? (
-              <div className="p-8 text-center text-gray-500">
-                <Inbox size={36} className="mx-auto mb-2 text-gray-300" />
-                <p className="text-sm">Chưa có thông báo nào</p>
-              </div>
-            ) : (
-              <ul className="divide-y divide-gray-100">
-                {notifications.map((n) => (
-                  <li
-                    key={n.maThongBao}
-                    onClick={() => handleClickNotification(n)}
-                    className={`p-3 hover:bg-gray-50 cursor-pointer transition-colors ${
-                      !n.daDoc ? 'bg-blue-50/50' : ''
-                    }`}
-                  >
-                    <div className="flex gap-3">
-                      <div
-                        className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${
-                          n.daDoc ? 'bg-gray-100 text-gray-500' : getIconColor(n.loai)
-                        }`}
-                      >
-                        <Bell size={16} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className={`text-sm ${!n.daDoc ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>
-                            {n.tieuDe}
-                          </p>
-                          {!n.daDoc && (
-                            <span className="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0 mt-1.5" />
-                          )}
-                        </div>
-                        <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">{n.noiDung}</p>
-                        {n.maHoSoHienThi && (
-                          <p className="text-xs text-indigo-600 mt-1 font-mono">📎 {n.maHoSoHienThi}</p>
-                        )}
-                        <div className="flex items-center justify-between mt-1.5">
-                          <p className="text-xs text-gray-400">{formatDateTime(n.ngayGui)}</p>
-                          <div className="flex items-center gap-1">
-                            {!n.daDoc && (
-                              <button
-                                type="button"
-                                onClick={(e) => handleMarkAsRead(n.maThongBao, e)}
-                                className="p-1 hover:bg-gray-200 rounded"
-                                title="Đánh dấu đã đọc"
-                                aria-label="Đánh dấu đã đọc"
-                              >
-                                <Check size={12} className="text-gray-500" />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={(e) => handleDelete(n.maThongBao, e)}
-                              className="p-1 hover:bg-red-100 rounded"
-                              title="Xóa"
-                              aria-label="Xóa thông báo"
-                            >
-                              <Trash2 size={12} className="text-red-500" />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {/* Footer */}
-          <div className="border-t px-4 py-2 bg-gray-50 flex justify-center">
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                navigate('/notifications');
-              }}
-              className="text-sm text-blue-600 hover:text-blue-800 font-medium"
-            >
-              Xem tất cả thông báo →
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+      {panel}
+    </>
   );
 };
 

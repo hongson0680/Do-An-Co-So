@@ -1,5 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Plus, Trash2, Search } from 'lucide-react';
+import { Plus, Trash2, Search, ShieldCheck, Building2 } from 'lucide-react';
+import PageHeader from '../../../components/common/PageHeader';
+import SectionCard from '../../../components/common/SectionCard';
+import StatTile from '../../../components/common/StatTile';
+import FilterBar from '../../../components/common/FilterBar';
 import { nguoiDungApi, NguoiDung, CreateNguoiDungDTO } from '../../../api/nguoidung.api';
 import { vaiTroApi, VaiTro } from '../../../api/vaitro.api';
 import { chiNhanhApi } from '../../../api/chinhanh.api';
@@ -14,6 +18,7 @@ import Loading from '../../../components/common/Loading';
 const UserList = () => {
   const [users, setUsers] = useState<NguoiDung[]>([]);
   const [loading, setLoading] = useState(true);
+  const [initialLoadComplete, setInitialLoadComplete] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [branches, setBranches] = useState<{ maChiNhanh: number; tenChiNhanh: string }[]>([]);
   const [vaiTros, setVaiTros] = useState<VaiTro[]>([]);
@@ -63,6 +68,7 @@ const UserList = () => {
       console.error('Failed:', error);
     } finally {
       setLoading(false);
+      setInitialLoadComplete(true);
     }
   };
 
@@ -155,40 +161,34 @@ const UserList = () => {
         <button
           type="button"
           onClick={() => handleDelete(r.maNguoiDung)}
-          className="p-1 hover:bg-gray-100 rounded"
+          className="rounded-md p-1.5 text-[#b42318] transition-colors hover:bg-red-50"
           aria-label={`Xóa người dùng ${r.tenDangNhap}`}
           title="Xóa"
         >
-          <Trash2 size={16} className="text-red-600" />
+          <Trash2 size={16} />
         </button>
       </div>
     )},
   ];
 
-  if (loading) return <Loading text="Đang tải..." />;
+  // Chỉ thay toàn bộ màn hình ở lần tải đầu tiên. Khi tìm kiếm, giữ input
+  // mounted để người dùng có thể gõ liên tục trong lúc bảng cập nhật.
+  if (loading && !initialLoadComplete) return <Loading text="Đang tải..." />;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-800">Người dùng</h1>
-        <Button leftIcon={<Plus size={18} />} onClick={() => setModalOpen(true)}>Thêm người dùng</Button>
-      </div>
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
-        <div className="relative max-w-sm">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPagination((prev) => ({ ...prev, pageNumber: 1 }));
-            }}
-            placeholder="Tìm theo tên hoặc tên đăng nhập..."
-            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+      <PageHeader title="Người dùng" subtitle="Tài khoản, vai trò và phạm vi chi nhánh." actions={<Button leftIcon={<Plus size={18} />} onClick={() => setModalOpen(true)}>Thêm người dùng</Button>} />
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <StatTile label="Tổng người dùng" value={pagination.totalCount.toLocaleString('vi-VN')} hint="Theo tìm kiếm hiện tại" />
+        <StatTile label="Vai trò" value={vaiTros.length} hint="Vai trò đang khả dụng" icon={<ShieldCheck size={15} />} variant="jade" />
+        <StatTile label="Chi nhánh" value={branches.length} hint="Phạm vi tổ chức" icon={<Building2 size={15} />} variant="navy" />
+      </section>
+      <FilterBar eyebrow="Tìm kiếm tài khoản">
+        <div className="max-w-xl flex-1">
+          <Input label="Tìm theo tên hoặc tên đăng nhập" placeholder="Tìm kiếm..." value={search} onChange={(e) => { setSearch(e.target.value); setPagination((prev) => ({ ...prev, pageNumber: 1 })); }} leftIcon={<Search size={16} />} />
         </div>
-      </div>
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100">
+      </FilterBar>
+      <SectionCard title="Danh sách tài khoản" description={`${pagination.totalCount.toLocaleString('vi-VN')} người dùng theo điều kiện tìm kiếm`} meta={<span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500"><ShieldCheck size={13} />Vai trò & phạm vi</span>}>
         <Table columns={columns} data={users} emptyText="Chưa có người dùng" />
         <Pagination
           currentPage={pagination.pageNumber}
@@ -198,7 +198,7 @@ const UserList = () => {
           onPageChange={(page) => setPagination((prev) => ({ ...prev, pageNumber: page }))}
           onPageSizeChange={(size) => setPagination((prev) => ({ ...prev, pageSize: size, pageNumber: 1 }))}
         />
-      </div>
+      </SectionCard>
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Thêm người dùng" size="lg"
         footer={<><Button variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button><Button loading={saving} onClick={handleSave}>Lưu</Button></>}>
         {error && <div className="mb-4 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">{error}</div>}

@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Plus, Search, Eye, Edit2, FileText, User, Package, DollarSign, Calendar, Hash, Briefcase, ClipboardCheck } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Plus, Search, Eye, Edit2, FileText, User, Package, DollarSign, Briefcase, RefreshCw, Clock3, ShieldCheck, ClipboardCheck, X, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { hoSoVayApi, HoSoVay, CreateHoSoVayDTO } from '../../../api/hosovay.api';
 import { sanPhamVayApi } from '../../../api/sanpham.api';
 import { khachHangApi } from '../../../api/khachhang.api';
@@ -12,10 +12,30 @@ import Select from '../../../components/common/Select';
 import Modal from '../../../components/common/Modal';
 import StatusBadge from '../../../components/common/StatusBadge';
 import ExportButton from '../../../components/common/ExportButton';
+import PageHeader from '../../../components/common/PageHeader';
+import SectionCard from '../../../components/common/SectionCard';
+import StatTile from '../../../components/common/StatTile';
+import FilterBar from '../../../components/common/FilterBar';
 import { formatCurrency, formatDate, formatDateTime } from '../../../utils/formatters';
-import { TRANG_THAI_HO_SO } from '../../../utils/constants';
+import { LUC_TRANG_THAI_CHO_PHEP, TRANG_THAI_HO_SO } from '../../../utils/constants';
 import { PERM } from '../../../utils/permissions';
 import { usePermission } from '../../../hooks/usePermission';
+
+const STATUS_DOT: Record<string, string> = {
+  blue: 'bg-navy-500',
+  cyan: 'bg-cyan-500',
+  yellow: 'bg-amber-500',
+  teal: 'bg-jade-500',
+  orange: 'bg-orange-500',
+  purple: 'bg-violet-500',
+  green: 'bg-emerald-500',
+  red: 'bg-red-500',
+  emerald: 'bg-emerald-500',
+  gray: 'bg-slate-400',
+};
+
+const getDotClass = (status: string) =>
+  STATUS_DOT[TRANG_THAI_HO_SO[status as keyof typeof TRANG_THAI_HO_SO]?.color as string] || STATUS_DOT.gray;
 
 const LoanList = () => {
   const { can } = usePermission();
@@ -50,6 +70,7 @@ const LoanList = () => {
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [listError, setListError] = useState('');
 
   useEffect(() => {
     loadLoans();
@@ -60,6 +81,20 @@ const LoanList = () => {
   // Deep-link: /loans?maHoSo=123 → mở modal chi tiết hồ sơ đó
   // (dùng bởi NotificationBell khi bấm vào thông báo có liên kết hồ sơ).
   useEffect(() => {
+    if (!detailOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDetailOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [detailOpen]);
+
+  useEffect(() => {
     const maHoSo = searchParams.get('maHoSo');
     if (!maHoSo) return;
     const id = Number(maHoSo);
@@ -69,6 +104,7 @@ const LoanList = () => {
       .then((res) => {
         if (res.data) {
           setSelectedLoan(res.data);
+          setDetailData(res.data);
           setDetailOpen(true);
         }
       })
@@ -81,6 +117,7 @@ const LoanList = () => {
 
   const loadLoans = async () => {
     setLoading(true);
+    setListError('');
     try {
       const response = await hoSoVayApi.getAll({
         pageNumber: pagination.pageNumber,
@@ -96,6 +133,7 @@ const LoanList = () => {
       }));
     } catch (error) {
       console.error('Failed to load loans:', error);
+      setListError('Không thể tải danh sách hồ sơ. Kiểm tra kết nối và thử lại.');
     } finally {
       setLoading(false);
     }
@@ -120,6 +158,23 @@ const LoanList = () => {
   };
 
   const handleSave = async () => {
+    if (!formData.maKhachHang || !formData.maSanPham) {
+      setError('Vui lòng chọn khách hàng và sản phẩm vay.');
+      return;
+    }
+    if (formData.soTienDeNghi <= 0 || formData.soTienDeNghi > 9999999999999999) {
+      setError('Số tiền đề nghị phải lớn hơn 0 và không vượt quá giới hạn cho phép.');
+      return;
+    }
+    if (formData.kyHanThang <= 0) {
+      setError('Kỳ hạn vay phải lớn hơn 0 tháng.');
+      return;
+    }
+    if (!formData.mucDich.trim()) {
+      setError('Vui lòng nhập mục đích vay.');
+      return;
+    }
+
     setSaving(true);
     setError('');
     try {
@@ -135,7 +190,7 @@ const LoanList = () => {
       });
     } catch (err: unknown) {
       const error = err as { response?: { data?: { message?: string } } };
-      setError(error.response?.data?.message || 'Lưu thất bại');
+      setError(error.response?.data?.message || 'Không thể lưu hồ sơ. Vui lòng kiểm tra lại dữ liệu và thử lại.');
     } finally {
       setSaving(false);
     }
@@ -166,14 +221,46 @@ const LoanList = () => {
     setDetailOpen(true);
     setDetailLoading(true);
     setDetailData(null);
+    setError('');
     try {
       const res = await hoSoVayApi.getById(loan.maHoSo);
       setDetailData(res.data);
     } catch (err) {
       console.error('Failed to load detail:', err);
+      setError('Không thể tải chi tiết hồ sơ. Vui lòng thử lại.');
     } finally {
       setDetailLoading(false);
     }
+  };
+
+  const attentionCount = loans.filter((loan) => ['MOI', 'DA_NOP', 'DANG_XEM_XET', 'DU_TAI_LIEU', 'DANG_THAM_DINH', 'CHO_PHE_DUYET'].includes(loan.trangThai)).length;
+  const approvedCount = loans.filter((loan) => ['DA_PHE_DUYET', 'DA_LAP_HOP_DONG', 'DA_GIAI_NGAN'].includes(loan.trangThai)).length;
+  const totalRequestedAmount = useMemo(() => loans.reduce((sum, loan) => sum + loan.soTienDeNghi, 0), [loans]);
+
+  const statusDistribution = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const loan of loans) {
+      counts[loan.trangThai] = (counts[loan.trangThai] || 0) + 1;
+    }
+    return Object.entries(counts)
+      .map(([status, count]) => ({ status, count, total: loans.length }))
+      .filter((item) => item.count > 0)
+      .sort((a, b) => b.count - a.count);
+  }, [loans]);
+
+  const nextActionForStatus = (status: HoSoVay['trangThai']) => {
+    const actions: Partial<Record<HoSoVay['trangThai'], { path: string; label: string }>> = {
+      MOI: { path: '/loans', label: 'Cập nhật trạng thái' },
+      DA_NOP: { path: '/loans', label: 'Cập nhật trạng thái' },
+      DANG_XEM_XET: { path: '/loans', label: 'Cập nhật trạng thái' },
+      DU_TAI_LIEU: { path: '/appraisal', label: 'Mở thẩm định' },
+      DANG_THAM_DINH: { path: '/approval', label: 'Mở hàng chờ phê duyệt' },
+      CHO_PHE_DUYET: { path: '/approval', label: 'Mở hàng chờ phê duyệt' },
+      DA_PHE_DUYET: { path: '/contracts', label: 'Mở hợp đồng' },
+      DA_LAP_HOP_DONG: { path: '/contracts', label: 'Mở hợp đồng' },
+      DA_GIAI_NGAN: { path: '/payments', label: 'Mở thanh toán' },
+    };
+    return actions[status] ?? null;
   };
 
   const columns = [
@@ -181,7 +268,7 @@ const LoanList = () => {
       key: 'maHoSoHienThi',
       title: 'Mã hồ sơ',
       render: (r: HoSoVay) => (
-        <span className="font-medium text-blue-600">{r.maHoSoHienThi}</span>
+        <span className="font-medium text-jade-700">{r.maHoSoHienThi}</span>
       ),
     },
     {
@@ -190,7 +277,7 @@ const LoanList = () => {
       render: (r: HoSoVay) => (
         <div>
           <p className="font-medium">{r.tenKhachHang}</p>
-          <p className="text-xs text-gray-500">{r.tenSanPham}</p>
+          <p className="text-xs text-slate-500">{r.tenSanPham}</p>
         </div>
       ),
     },
@@ -224,18 +311,18 @@ const LoanList = () => {
       render: (r: HoSoVay) => (
         <div className="flex gap-2 justify-center">
           {can(PERM.UPDATE_LOAN_STATUS) && (
-            <button onClick={() => handleOpenStatusModal(r)} className="p-1.5 hover:bg-gray-100 rounded" title="Đổi trạng thái">
-              <Edit2 size={16} className="text-blue-600" />
+            <button onClick={() => handleOpenStatusModal(r)} className="rounded-md p-1.5 text-jade-700 transition-colors hover:bg-slate-100" title="Đổi trạng thái">
+              <Edit2 size={16} />
             </button>
           )}
           <button
             type="button"
             onClick={() => handleViewDetail(r)}
-            className="p-1.5 hover:bg-gray-100 rounded transition-colors"
+            className="rounded-md p-1.5 text-jade-700 transition-colors hover:bg-slate-100"
             title="Xem chi tiết"
             aria-label="Xem chi tiết hồ sơ"
           >
-            <Eye size={16} className="text-blue-600" />
+            <Eye size={16} />
           </button>
         </div>
       ),
@@ -244,76 +331,88 @@ const LoanList = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-800">Hồ sơ vay</h1>
-        <div className="flex items-center gap-2">
-          <ExportButton
-            label="HS"
-            onExport={(format) => exportApi.exportHoSoVay({
-              format,
-              search: search || undefined,
-              trangThai: (filterStatus as HoSoVay['trangThai']) || undefined,
-            })}
-          />
-          {can(PERM.CREATE_LOAN) && (
-            <Button leftIcon={<Plus size={18} />} onClick={() => setModalOpen(true)}>
-              Tạo hồ sơ mới
-            </Button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="Hồ sơ vay"
+        subtitle="Theo dõi tiến trình, ưu tiên xử lý và quản lý đề nghị vay vốn."
+        actions={<><ExportButton label="hồ sơ vay" onExport={(format) => exportApi.exportHoSoVay({ format, search: search || undefined, trangThai: (filterStatus as HoSoVay['trangThai']) || undefined })} />{can(PERM.CREATE_LOAN) && <Button leftIcon={<Plus size={18} />} onClick={() => { setError(''); setModalOpen(true); }}>Tạo hồ sơ mới</Button>}</>}
+      />
 
-      {/* Filters */}
-      <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-100 flex flex-wrap gap-4">
-        <div className="flex-1 min-w-[200px]">
-          <Input placeholder="Tìm kiếm..." value={search} onChange={(e) => setSearch(e.target.value)} leftIcon={<Search size={18} />} />
-        </div>
-        <div className="w-48">
-          <Select
-            placeholder="Trạng thái"
-            value={filterStatus}
-            onChange={(value) => setFilterStatus(String(value))}
-            options={[
-              { value: '', label: 'Tất cả' },
-              ...Object.entries(TRANG_THAI_HO_SO).map(([key, val]) => ({ value: key, label: val.label })),
-            ]}
-          />
-        </div>
-      </div>
+      <section aria-label="Chỉ số hàng đợi" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label="Tổng hồ sơ" value={pagination.totalCount.toLocaleString('vi-VN')} hint="Theo bộ lọc hiện tại" />
+        <StatTile label="Đang xử lý" value={attentionCount.toLocaleString('vi-VN')} hint="Trong trang hiện tại" icon={<Clock3 size={15} />} variant="amber" />
+        <StatTile label="Đã phê duyệt / giải ngân" value={approvedCount.toLocaleString('vi-VN')} hint="Trong trang hiện tại" icon={<ShieldCheck size={15} />} variant="success" />
+        <StatTile label="Tổng giá trị đề nghị" value={formatCurrency(totalRequestedAmount)} hint="Theo trang hiện tại" icon={<DollarSign size={15} />} variant="jade" />
+      </section>
+
+      {statusDistribution.length > 0 && (
+        <section className="qltd-panel overflow-hidden motion-safe:animate-[page-enter_220ms_var(--ease-enter)]" aria-label="Phân bố trạng thái hồ sơ">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 sm:px-6"><div><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-jade-700">Portfolio pulse</p><h2 className="mt-1 text-sm font-semibold text-slate-950">Phân bố trạng thái</h2></div><span className="text-xs text-slate-400">{loans.length} hồ sơ trên trang</span></div>
+          <div className="flex h-2 overflow-hidden bg-slate-100">{statusDistribution.map((item) => <span key={item.status} className={`h-full ${getDotClass(item.status)}`} style={{ width: `${(item.count / item.total) * 100}%` }} title={`${TRANG_THAI_HO_SO[item.status as keyof typeof TRANG_THAI_HO_SO]?.label || item.status}: ${item.count}`} />)}</div>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 px-5 py-3 sm:px-6">{statusDistribution.map((item) => <span key={item.status} className="inline-flex items-center gap-2 text-xs text-slate-600"><span className={`h-2 w-2 rounded-full ${getDotClass(item.status)}`} />{TRANG_THAI_HO_SO[item.status as keyof typeof TRANG_THAI_HO_SO]?.label || item.status}<strong className="font-semibold text-slate-900">{item.count}</strong></span>)}</div>
+        </section>
+      )}
+
+      <FilterBar>
+        <div className="min-w-0 flex-1"><Input label="Tìm theo mã hồ sơ hoặc khách hàng" placeholder="Ví dụ: HS-2024-001 hoặc Nguyễn Văn A" value={search} onChange={(e) => { setSearch(e.target.value); setPagination((prev) => ({ ...prev, pageNumber: 1 })); }} leftIcon={<Search size={18} />} /></div>
+        <div className="w-full sm:w-64"><Select label="Trạng thái hồ sơ" value={filterStatus} onChange={(value) => { setFilterStatus(String(value)); setPagination((prev) => ({ ...prev, pageNumber: 1 })); }} options={[{ value: '', label: 'Tất cả trạng thái' }, ...Object.entries(TRANG_THAI_HO_SO).map(([key, val]) => ({ value: key, label: val.label }))]} /></div>
+        {(search || filterStatus) && <button type="button" onClick={() => { setSearch(''); setFilterStatus(''); setPagination((prev) => ({ ...prev, pageNumber: 1 })); }} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"><X size={15} />Xóa lọc</button>}
+      </FilterBar>
 
       {/* Table */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100">
-        <Table columns={columns} data={loans} loading={loading} emptyText="Không có hồ sơ vay" />
-        <Pagination
-          currentPage={pagination.pageNumber}
-          totalPages={pagination.totalPages}
-          totalItems={pagination.totalCount}
-          pageSize={pagination.pageSize}
-          onPageChange={(page) => setPagination((prev) => ({ ...prev, pageNumber: page }))}
-          onPageSizeChange={(size) => setPagination((prev) => ({ ...prev, pageSize: size, pageNumber: 1 }))}
-        />
-      </div>
+      {listError ? (
+        <div role="alert" className="flex flex-col items-center justify-center rounded-lg border border-red-200 bg-red-50 px-5 py-14 text-center">
+          <p className="text-sm font-semibold text-[#8f1d14]">Không tải được danh sách hồ sơ</p>
+          <p className="mt-1 text-sm text-red-800">{listError}</p>
+          <button type="button" onClick={() => void loadLoans()} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-md bg-[#b42318] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#8f1d14]"><RefreshCw size={15} />Thử lại</button>
+        </div>
+      ) : !loading && loans.length === 0 ? (
+        <div className="rounded-lg border border-[#e3eaf2] bg-white px-5 py-14 text-center motion-safe:animate-[page-enter_200ms_var(--ease-enter)]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400"><FileText size={20} /></div>
+          <h2 className="mt-3 text-sm font-semibold text-slate-900">{search || filterStatus ? 'Không tìm thấy hồ sơ phù hợp' : 'Chưa có hồ sơ vay'}</h2>
+          <p className="mx-auto mt-1 max-w-md text-[13px] text-slate-500">{search || filterStatus ? 'Thử thay đổi từ khóa hoặc trạng thái lọc.' : 'Hồ sơ vay mới sẽ xuất hiện tại đây khi được tạo.'}</p>
+          {(search || filterStatus) && <button type="button" onClick={() => { setSearch(''); setFilterStatus(''); }} className="mt-3 text-sm font-semibold text-jade-700 underline underline-offset-4">Xóa bộ lọc</button>}
+        </div>
+      ) : (
+        <SectionCard
+          title="Danh sách hồ sơ"
+          description={`${pagination.totalCount.toLocaleString('vi-VN')} kết quả · Sắp xếp theo thời điểm tạo gần nhất`}
+          meta={<span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Đồng bộ với hệ thống</span>}
+        >
+          <div className="hidden border-b border-slate-100 px-5 py-3 text-xs text-slate-500 sm:flex sm:items-center sm:justify-between"><span>Danh sách theo bộ lọc hiện tại</span><span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-jade-500" />Có thể mở chi tiết hồ sơ</span></div>
+          <Table columns={columns} data={loans} loading={loading} emptyText="Không có hồ sơ vay" onRowClick={handleViewDetail} />
+          <Pagination
+            currentPage={pagination.pageNumber}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalCount}
+            pageSize={pagination.pageSize}
+            onPageChange={(page) => setPagination((prev) => ({ ...prev, pageNumber: page }))}
+            onPageSizeChange={(size) => setPagination((prev) => ({ ...prev, pageSize: size, pageNumber: 1 }))}
+          />
+        </SectionCard>
+      )}
 
       {/* Modal Tạo hồ sơ */}
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Tạo hồ sơ vay mới" size="lg"
-        footer={<><Button variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button><Button loading={saving} onClick={handleSave}>Lưu</Button></>}>
-        {error && <div className="mb-4 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">{error}</div>}
-        <div className="grid grid-cols-2 gap-4">
+      <Modal open={modalOpen} onClose={() => { setError(''); setModalOpen(false); }} title="Tạo hồ sơ vay mới" size="lg"
+        footer={<><Button variant="outline" onClick={() => { setError(''); setModalOpen(false); }}>Hủy</Button><Button loading={saving} onClick={handleSave}>Lưu hồ sơ</Button></>}>
+        {error && <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
+        <div className="mb-5 flex items-center gap-3 rounded-panel border border-jade-100 bg-jade-50/60 px-4 py-3"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-jade-700"><FileText size={16} /></span><div><p className="text-sm font-semibold text-slate-900">Khởi tạo hồ sơ tín dụng</p><p className="mt-0.5 text-xs text-slate-500">Chọn đúng khách hàng, sản phẩm và nhu cầu vay để bắt đầu quy trình.</p></div></div>
+        <div className="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">Người vay và sản phẩm</div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Select
             label="Khách hàng"
             value={formData.maKhachHang}
-            onChange={(value) => setFormData({ ...formData, maKhachHang: Number(value) })}
+            onChange={(value) => { setError(''); setFormData({ ...formData, maKhachHang: Number(value) }); }}
             options={customers.map((c) => ({ value: c.maKhachHang, label: c.hoTen }))}
           />
           <Select
             label="Sản phẩm vay"
             value={formData.maSanPham}
-            onChange={(value) => setFormData({ ...formData, maSanPham: Number(value) })}
+            onChange={(value) => { setError(''); setFormData({ ...formData, maSanPham: Number(value) }); }}
             options={products.map((p) => ({ value: p.maSanPham, label: p.tenSanPham }))}
           />
-          <Input label="Số tiền đề nghị" type="number" value={formData.soTienDeNghi} onChange={(e) => setFormData({ ...formData, soTienDeNghi: Number(e.target.value) })} />
-          <Input label="Kỳ hạn (tháng)" type="number" value={formData.kyHanThang} onChange={(e) => setFormData({ ...formData, kyHanThang: Number(e.target.value) })} />
-          <Input label="Mục đích vay" value={formData.mucDich} onChange={(e) => setFormData({ ...formData, mucDich: e.target.value })} className="col-span-2" />
+          <Input label="Số tiền đề nghị" type="number" min="1" max="9999999999999999" step="100000" value={formData.soTienDeNghi} onChange={(e) => { setError(''); setFormData({ ...formData, soTienDeNghi: Number(e.target.value) }); }} helperText="Tối đa 9.999.999.999.999.999đ" />
+          <Input label="Kỳ hạn (tháng)" type="number" min="1" max="600" value={formData.kyHanThang} onChange={(e) => { setError(''); setFormData({ ...formData, kyHanThang: Number(e.target.value) }); }} helperText="Nhập số tháng vay" />
+          <Input label="Mục đích vay" placeholder="Ví dụ: Bổ sung vốn kinh doanh, sửa chữa nhà..." value={formData.mucDich} onChange={(e) => { setError(''); setFormData({ ...formData, mucDich: e.target.value }); }} className="sm:col-span-2" />
         </div>
       </Modal>
 
@@ -322,7 +421,7 @@ const LoanList = () => {
         footer={<><Button variant="outline" type="button" onClick={() => setStatusModalOpen(false)}>Hủy</Button><Button type="button" loading={saving} onClick={handleUpdateStatus}>Cập nhật</Button></>}>
         {selectedLoan && (
           <div className="space-y-4">
-            <div className="bg-gray-50 p-3 rounded-lg">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
               <p><strong>Mã hồ sơ:</strong> {selectedLoan.maHoSoHienThi}</p>
               <p><strong>Khách hàng:</strong> {selectedLoan.tenKhachHang}</p>
               <p><strong>Trạng thái hiện tại:</strong> {TRANG_THAI_HO_SO[selectedLoan.trangThai as keyof typeof TRANG_THAI_HO_SO]?.label}</p>
@@ -331,170 +430,177 @@ const LoanList = () => {
               label="Trạng thái mới"
               value={newStatus}
               onChange={(value) => setNewStatus(String(value))}
-              options={Object.entries(TRANG_THAI_HO_SO).map(([key, val]) => ({ value: key, label: val.label }))}
+              options={(LUC_TRANG_THAI_CHO_PHEP[selectedLoan.trangThai as keyof typeof LUC_TRANG_THAI_CHO_PHEP] ?? [])
+                .map((key) => ({ value: key, label: TRANG_THAI_HO_SO[key].label }))}
+              placeholder="Chọn trạng thái được phép"
             />
           </div>
         )}
       </Modal>
 
-      {/* Modal Chi tiết hồ sơ vay */}
-      <Modal
-        open={detailOpen}
-        onClose={() => setDetailOpen(false)}
-        title="Chi tiết hồ sơ vay"
-        size="xl"
-      >
+      {/* Detail workspace drawer */}
+      {detailOpen && <div className="fixed inset-0 z-[60] flex justify-end">
+        <button type="button" aria-label="Đóng chi tiết hồ sơ" onClick={() => setDetailOpen(false)} className="absolute inset-0 bg-ink/55 motion-safe:animate-[backdrop-in_180ms_var(--ease-enter)]" />
+        <aside role="dialog" aria-modal="true" aria-labelledby="loan-detail-title" className="relative flex h-full w-full max-w-[720px] flex-col border-l border-[#dfe6ee] bg-white shadow-menu motion-safe:animate-[drawer-in_300ms_var(--ease-enter)]">
+          <div className="flex shrink-0 items-center justify-between border-b border-[#eef2f7] bg-white px-5 py-4 sm:px-7">
+            <div>
+              <h2 id="loan-detail-title" className="text-lg font-semibold tracking-tight text-slate-950">Chi tiết hồ sơ vay</h2>
+            </div>
+            <button type="button" aria-label="Đóng" onClick={() => setDetailOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900">
+              <X size={18} />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
         {detailLoading ? (
-          <div className="text-center py-8 text-gray-500">Đang tải chi tiết...</div>
+          <div className="flex min-h-40 items-center justify-center text-sm text-slate-500">Đang tải chi tiết...</div>
+        ) : error && !detailData ? (
+          <div role="alert" className="flex min-h-40 flex-col items-center justify-center text-center">
+            <p className="text-sm font-semibold text-[#8f1d14]">{error}</p>
+            <button type="button" onClick={() => selectedLoan && void handleViewDetail(selectedLoan)} className="mt-3 text-sm font-semibold text-jade-700 underline underline-offset-4">Thử lại</button>
+          </div>
         ) : detailData ? (
-          <div className="space-y-5">
+          <div className="space-y-4">
             {/* Header card với trạng thái */}
-            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-lg border border-blue-100">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <FileText className="w-5 h-5 text-blue-600" />
-                  <h3 className="font-semibold text-gray-800">Thông tin hồ sơ</h3>
-                </div>
-                <StatusBadge
-                  status={detailData.trangThai}
-                  label={TRANG_THAI_HO_SO[detailData.trangThai as keyof typeof TRANG_THAI_HO_SO]?.label || detailData.trangThai}
-                  color={(TRANG_THAI_HO_SO[detailData.trangThai as keyof typeof TRANG_THAI_HO_SO]?.color as any) || 'gray'}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="flex items-start gap-2">
-                  <Hash className="w-4 h-4 text-gray-400 mt-0.5" />
+            <div className="rounded-lg border border-[#e3eaf2] bg-ink p-5 text-white">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-md bg-white/10 text-jade-400"><FileText size={17} /></span>
                   <div>
-                    <p className="text-gray-500">Mã hồ sơ</p>
-                    <p className="font-medium text-blue-700">{detailData.maHoSoHienThi}</p>
+                    <p className="text-[13px] font-semibold">{detailData.maHoSoHienThi}</p>
+                    <p className="text-xs text-slate-400">Hồ sơ vay tín dụng</p>
                   </div>
                 </div>
-                <div className="flex items-start gap-2">
-                  <User className="w-4 h-4 text-gray-400 mt-0.5" />
-                  <div>
-                    <p className="text-gray-500">Cán bộ tạo</p>
-                    <p className="font-medium">{detailData.tenCanBo}</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <Calendar className="w-4 h-4 text-gray-400 mt-0.5" />
-                  <div>
-                    <p className="text-gray-500">Ngày tạo</p>
-                    <p className="font-medium">{formatDateTime(detailData.ngayTao)}</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <Calendar className="w-4 h-4 text-gray-400 mt-0.5" />
-                  <div>
-                    <p className="text-gray-500">Ngày nộp</p>
-                    <p className="font-medium">
-                      {detailData.ngayNop ? formatDate(detailData.ngayNop) : <span className="text-gray-400">Chưa nộp</span>}
-                    </p>
-                  </div>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <StatusBadge
+                    status={detailData.trangThai}
+                    label={TRANG_THAI_HO_SO[detailData.trangThai as keyof typeof TRANG_THAI_HO_SO]?.label || detailData.trangThai}
+                    color={(TRANG_THAI_HO_SO[detailData.trangThai as keyof typeof TRANG_THAI_HO_SO]?.color as any) || 'gray'}
+                  />
+                  {can(PERM.UPDATE_LOAN_STATUS) && <Button size="sm" variant="outline" onClick={() => handleOpenStatusModal(detailData)} leftIcon={<Edit2 size={14} />}>Cập nhật trạng thái</Button>}
                 </div>
               </div>
+              <p className="mt-5 text-2xl font-semibold tracking-tight text-white tabular-nums">{formatCurrency(detailData.soTienDeNghi)}</p>
+              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 text-[13px]">
+                <div>
+                  <dt className="text-xs text-slate-400">Cán bộ tạo</dt>
+                  <dd className="mt-1 font-medium text-white">{detailData.tenCanBo}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-400">Ngày tạo</dt>
+                  <dd className="mt-1 font-medium text-white">{formatDateTime(detailData.ngayTao)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-400">Ngày nộp</dt>
+                  <dd className="mt-1 font-medium text-white">{detailData.ngayNop ? formatDate(detailData.ngayNop) : <span className="text-slate-400">Chưa nộp</span>}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-400">Số tiền đề nghị</dt>
+                  <dd className="mt-1 font-semibold text-jade-400 tabular-nums">{formatCurrency(detailData.soTienDeNghi)}</dd>
+                </div>
+              </dl>
             </div>
 
             {/* Thông tin khách hàng */}
-            <div className="border border-gray-200 rounded-lg p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <User className="w-5 h-5 text-indigo-600" />
-                <h3 className="font-semibold text-gray-800">Thông tin khách hàng</h3>
+            <section className="rounded-lg border border-[#e3eaf2] bg-white p-5">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-md bg-navy-50 text-navy-700"><User size={15} /></span>
+                <h3 className="text-[13px] font-semibold text-slate-900">Thông tin khách hàng</h3>
               </div>
-              <div className="grid grid-cols-2 gap-3 text-sm">
+              <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
                 <div>
-                  <p className="text-gray-500">Mã khách hàng</p>
-                  <p className="font-medium">#{detailData.maKhachHang}</p>
+                  <p className="text-xs text-slate-500">Mã khách hàng</p>
+                  <p className="mt-0.5 font-medium text-slate-800">#{detailData.maKhachHang}</p>
                 </div>
                 <div>
-                  <p className="text-gray-500">Họ tên</p>
-                  <p className="font-medium text-gray-800">{detailData.tenKhachHang}</p>
+                  <p className="text-xs text-slate-500">Họ tên</p>
+                  <p className="mt-0.5 font-medium text-slate-800">{detailData.tenKhachHang}</p>
                 </div>
-              </div>
-            </div>
+              </dl>
+            </section>
 
             {/* Thông tin sản phẩm */}
-            <div className="border border-gray-200 rounded-lg p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <Package className="w-5 h-5 text-purple-600" />
-                <h3 className="font-semibold text-gray-800">Sản phẩm vay</h3>
+            <section className="rounded-lg border border-[#e3eaf2] bg-white p-5">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-md bg-navy-50 text-navy-700"><Package size={15} /></span>
+                <h3 className="text-[13px] font-semibold text-slate-900">Sản phẩm vay</h3>
               </div>
-              <div className="grid grid-cols-2 gap-3 text-sm">
+              <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
                 <div>
-                  <p className="text-gray-500">Mã sản phẩm</p>
-                  <p className="font-medium">#{detailData.maSanPham}</p>
+                  <p className="text-xs text-slate-500">Mã sản phẩm</p>
+                  <p className="mt-0.5 font-medium text-slate-800">#{detailData.maSanPham}</p>
                 </div>
                 <div>
-                  <p className="text-gray-500">Tên sản phẩm</p>
-                  <p className="font-medium text-gray-800">{detailData.tenSanPham}</p>
+                  <p className="text-xs text-slate-500">Tên sản phẩm</p>
+                  <p className="mt-0.5 font-medium text-slate-800">{detailData.tenSanPham}</p>
                 </div>
-              </div>
-            </div>
+              </dl>
+            </section>
 
             {/* Thông tin khoản vay */}
-            <div className="border border-gray-200 rounded-lg p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <DollarSign className="w-5 h-5 text-green-600" />
-                <h3 className="font-semibold text-gray-800">Thông tin khoản vay</h3>
+            <section className="rounded-lg border border-[#e3eaf2] bg-white p-5">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-md bg-jade-50 text-jade-700"><DollarSign size={15} /></span>
+                <h3 className="text-[13px] font-semibold text-slate-900">Thông tin khoản vay</h3>
               </div>
-              <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
                 <div>
-                  <p className="text-gray-500">Số tiền đề nghị</p>
-                  <p className="font-semibold text-green-700 text-lg">{formatCurrency(detailData.soTienDeNghi)}</p>
-                </div>
-                <div>
-                  <p className="text-gray-500">Kỳ hạn</p>
-                  <p className="font-medium text-gray-800">{detailData.kyHanThang} tháng</p>
+                  <p className="text-xs text-slate-500">Kỳ hạn</p>
+                  <p className="mt-0.5 font-medium text-slate-800">{detailData.kyHanThang} tháng</p>
                 </div>
                 <div className="col-span-2">
-                  <p className="text-gray-500 flex items-center gap-1">
-                    <Briefcase className="w-3.5 h-3.5" /> Mục đích vay
+                  <p className="flex items-center gap-1.5 text-xs text-slate-500">
+                    <Briefcase size={13} /> Mục đích vay
                   </p>
-                  <p className="font-medium text-gray-800 mt-1 p-2 bg-gray-50 rounded">
-                    {detailData.mucDich || <span className="text-gray-400 italic">Không có</span>}
+                  <p className="mt-1.5 rounded-md bg-slate-50 p-3 text-[13px] leading-6 text-slate-700">
+                    {detailData.mucDich || <span className="text-slate-400 italic">Không có</span>}
                   </p>
                 </div>
               </div>
-            </div>
+            </section>
 
             {/* Workflow tiến trình */}
-            <div className="border border-gray-200 rounded-lg p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <ClipboardCheck className="w-5 h-5 text-orange-600" />
-                <h3 className="font-semibold text-gray-800">Tiến trình xử lý</h3>
+            <section className="rounded-lg border border-[#e3eaf2] bg-white p-5">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-md bg-amber-50 text-amber-600"><ClipboardCheck size={15} /></span>
+                <h3 className="text-[13px] font-semibold text-slate-900">Tiến trình xử lý</h3>
               </div>
-              <div className="flex items-center justify-between gap-1">
+              <div className="mt-5">
                 {['MOI', 'DANG_THAM_DINH', 'CHO_PHE_DUYET', 'DA_PHE_DUYET', 'DA_LAP_HOP_DONG', 'DA_GIAI_NGAN'].map((status, idx, arr) => {
                   const currentIdx = arr.indexOf(detailData.trangThai);
                   const isReached = currentIdx >= idx;
                   const isCurrent = detailData.trangThai === status;
                   return (
-                    <div key={status} className="flex-1 flex flex-col items-center text-center">
-                      <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold ${
-                          isCurrent
-                            ? 'bg-blue-600 text-white ring-4 ring-blue-100'
-                            : isReached
-                            ? 'bg-green-500 text-white'
-                            : 'bg-gray-200 text-gray-400'
-                        }`}
-                      >
+                    <div key={status} className="flex items-center gap-3 py-2">
+                      <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold transition-colors ${
+                        isCurrent
+                          ? 'bg-jade-600 text-white ring-4 ring-jade-100'
+                          : isReached
+                          ? 'bg-jade-100 text-jade-700'
+                          : 'bg-slate-100 text-slate-400'
+                      }`}>
                         {idx + 1}
                       </div>
-                      <p className={`text-xs mt-1 ${isCurrent ? 'font-semibold text-blue-700' : isReached ? 'text-green-700' : 'text-gray-400'}`}>
+                      <p className={`text-[13px] ${isCurrent ? 'font-semibold text-slate-950' : isReached ? 'text-slate-700' : 'text-slate-400'}`}>
                         {TRANG_THAI_HO_SO[status as keyof typeof TRANG_THAI_HO_SO]?.label || status}
                       </p>
+                      {isCurrent && <span className="ml-auto rounded bg-jade-50 px-2 py-0.5 text-[11px] font-semibold text-jade-700">Hiện tại</span>}
                     </div>
                   );
                 })}
               </div>
-            </div>
+            </section>
+
+            {(() => {
+              const nextAction = nextActionForStatus(detailData.trangThai);
+              return nextAction ? <div className="flex items-center justify-between gap-3 rounded-panel border border-jade-100 bg-jade-50/60 px-4 py-3"><div><p className="text-xs font-semibold uppercase tracking-[0.1em] text-jade-700">Bước tiếp theo</p><p className="mt-1 text-sm text-slate-700">Hồ sơ đang sẵn sàng cho bước xử lý tiếp theo.</p></div><Link to={nextAction.path} className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-jade-700 hover:text-jade-800">{nextAction.label}<ArrowRight size={15} /></Link></div> : <div className="flex items-center gap-2 rounded-panel border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600"><CheckCircle2 size={16} className="text-slate-400" />Hồ sơ đã hoàn tất hoặc không còn bước chuyển tiếp.</div>;
+            })()}
           </div>
         ) : (
-          <div className="text-center py-8 text-gray-500">Không có dữ liệu</div>
+          <div className="py-10 text-center text-[13px] text-slate-500">Không có dữ liệu</div>
         )}
-      </Modal>
+          </div>
+        </aside>
+      </div>}
     </div>
   );
 };

@@ -109,14 +109,14 @@ const ChangePasswordModal = ({ open, onClose, onSuccess }: ChangePasswordModalPr
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {success && (
-          <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg flex items-center gap-2 text-sm">
-            <CheckCircle2 size={18} />
+          <div className="motion-safe:animate-[fade-scale-in_220ms_var(--ease-enter)] flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            <CheckCircle2 size={18} className="motion-safe:animate-[success-check_360ms_var(--ease-enter)]" />
             <span>Đổi mật khẩu thành công!</span>
           </div>
         )}
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">
+          <div role="alert" className="motion-safe:animate-[validation-reveal_180ms_var(--ease-enter)] rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
             {error}
           </div>
         )}
@@ -136,7 +136,7 @@ const ChangePasswordModal = ({ open, onClose, onSuccess }: ChangePasswordModalPr
           <button
             type="button"
             onClick={() => setShowCu(!showCu)}
-            className="absolute right-3 top-9 text-gray-400 hover:text-gray-600"
+            className="absolute right-3 top-9 text-slate-400 hover:text-slate-600"
             tabIndex={-1}
             aria-label={showCu ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
           >
@@ -159,7 +159,7 @@ const ChangePasswordModal = ({ open, onClose, onSuccess }: ChangePasswordModalPr
           <button
             type="button"
             onClick={() => setShowMoi(!showMoi)}
-            className="absolute right-3 top-9 text-gray-400 hover:text-gray-600"
+            className="absolute right-3 top-9 text-slate-400 hover:text-slate-600"
             tabIndex={-1}
             aria-label={showMoi ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
           >
@@ -179,17 +179,17 @@ const ChangePasswordModal = ({ open, onClose, onSuccess }: ChangePasswordModalPr
                       ? passwordStrength.color === 'red'
                         ? 'bg-red-500'
                         : passwordStrength.color === 'yellow'
-                        ? 'bg-yellow-500'
-                        : 'bg-green-500'
-                      : 'bg-gray-200'
+                        ? 'bg-amber-500'
+                        : 'bg-emerald-500'
+                      : 'bg-slate-200'
                   }`}
                 />
               ))}
             </div>
             <p className={`text-xs ${
               passwordStrength.color === 'red' ? 'text-red-600' :
-              passwordStrength.color === 'yellow' ? 'text-yellow-600' :
-              'text-green-600'
+              passwordStrength.color === 'yellow' ? 'text-amber-600' :
+              'text-emerald-600'
             }`}>
               Độ mạnh: {passwordStrength.label}
             </p>
@@ -211,7 +211,7 @@ const ChangePasswordModal = ({ open, onClose, onSuccess }: ChangePasswordModalPr
           <button
             type="button"
             onClick={() => setShowXacNhan(!showXacNhan)}
-            className="absolute right-3 top-9 text-gray-400 hover:text-gray-600"
+            className="absolute right-3 top-9 text-slate-400 hover:text-slate-600"
             tabIndex={-1}
             aria-label={showXacNhan ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
           >
@@ -221,7 +221,7 @@ const ChangePasswordModal = ({ open, onClose, onSuccess }: ChangePasswordModalPr
 
         {/* Hint khi xác nhận khớp */}
         {matKhauMoi && xacNhanMatKhau && matKhauMoi === xacNhanMatKhau && (
-          <p className="text-xs text-green-600 flex items-center gap-1">
+          <p className="text-xs text-emerald-600 flex items-center gap-1">
             <CheckCircle2 size={14} />
             Mật khẩu xác nhận khớp
           </p>

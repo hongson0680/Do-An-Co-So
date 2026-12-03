@@ -4,6 +4,7 @@ import PrivateLayout from '../layouts/PrivateLayout';
 import RoleRoute from '../components/layout/RoleRoute';
 import { PERM } from '../utils/permissions';
 import Login from '../features/auth/pages/Login';
+import HomePage from '../features/home/pages/HomePage';
 import Dashboard from '../features/dashboard/pages/Dashboard';
 import CustomerList from '../features/customers/pages/CustomerList';
 import LoanList from '../features/loans/pages/LoanList';
@@ -32,37 +33,28 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 const AppRoutes = () => {
   return (
     <Routes>
-      {/* Public routes */}
+      {/* Public banking homepage */}
+      <Route path="/" element={<HomePage />} />
       <Route path="/login" element={<Login />} />
 
-      {/* Protected routes */}
-      <Route
-        path="/"
-        element={
-          <ProtectedRoute>
-            <PrivateLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<RoleRoute perm={PERM.VIEW_DASHBOARD}><Dashboard /></RoleRoute>} />
-        <Route path="customers" element={<RoleRoute perm={PERM.VIEW_CUSTOMERS}><CustomerList /></RoleRoute>} />
-        <Route path="loans" element={<RoleRoute perm={PERM.VIEW_LOANS}><LoanList /></RoleRoute>} />
-        <Route path="appraisal" element={<RoleRoute perm={PERM.VIEW_APPRAISAL}><AppraisalList /></RoleRoute>} />
-        <Route path="approval" element={<RoleRoute perm={PERM.VIEW_APPROVAL}><ApprovalList /></RoleRoute>} />
-        <Route path="contracts" element={<RoleRoute perm={PERM.VIEW_CONTRACTS}><ContractList /></RoleRoute>} />
-        <Route path="payments" element={<RoleRoute perm={PERM.VIEW_PAYMENTS}><PaymentList /></RoleRoute>} />
-        <Route path="products" element={<RoleRoute perm={PERM.VIEW_PRODUCTS}><ProductList /></RoleRoute>} />
-        <Route path="branches" element={<RoleRoute perm={PERM.VIEW_BRANCHES}><BranchList /></RoleRoute>} />
-        <Route path="users" element={<RoleRoute perm={PERM.MANAGE_USERS}><UserList /></RoleRoute>} />
-        <Route path="audit-log" element={<RoleRoute perm={PERM.VIEW_AUDIT_LOG}><AuditLogList /></RoleRoute>} />
-        <Route path="notifications" element={<RoleRoute perm={PERM.VIEW_NOTIFICATIONS}><NotificationList /></RoleRoute>} />
-        <Route path="tai-san-dam-bao" element={<RoleRoute perm={PERM.VIEW_COLLATERAL}><TaiSanDamBaoList /></RoleRoute>} />
-        <Route path="tai-lieu-vay" element={<RoleRoute perm={PERM.VIEW_DOCUMENTS}><TaiLieuVayList /></RoleRoute>} />
-      </Route>
+      {/* Protected feature routes */}
+      <Route path="/dashboard" element={<ProtectedRoute><PrivateLayout><RoleRoute perm={PERM.VIEW_DASHBOARD}><Dashboard /></RoleRoute></PrivateLayout></ProtectedRoute>} />
+      <Route path="/customers" element={<ProtectedRoute><PrivateLayout><RoleRoute perm={PERM.VIEW_CUSTOMERS}><CustomerList /></RoleRoute></PrivateLayout></ProtectedRoute>} />
+      <Route path="/loans" element={<ProtectedRoute><PrivateLayout><RoleRoute perm={PERM.VIEW_LOANS}><LoanList /></RoleRoute></PrivateLayout></ProtectedRoute>} />
+      <Route path="/appraisal" element={<ProtectedRoute><PrivateLayout><RoleRoute perm={PERM.VIEW_APPRAISAL}><AppraisalList /></RoleRoute></PrivateLayout></ProtectedRoute>} />
+      <Route path="/approval" element={<ProtectedRoute><PrivateLayout><RoleRoute perm={PERM.VIEW_APPROVAL}><ApprovalList /></RoleRoute></PrivateLayout></ProtectedRoute>} />
+      <Route path="/contracts" element={<ProtectedRoute><PrivateLayout><RoleRoute perm={PERM.VIEW_CONTRACTS}><ContractList /></RoleRoute></PrivateLayout></ProtectedRoute>} />
+      <Route path="/payments" element={<ProtectedRoute><PrivateLayout><RoleRoute perm={PERM.VIEW_PAYMENTS}><PaymentList /></RoleRoute></PrivateLayout></ProtectedRoute>} />
+      <Route path="/products" element={<ProtectedRoute><PrivateLayout><RoleRoute perm={PERM.VIEW_PRODUCTS}><ProductList /></RoleRoute></PrivateLayout></ProtectedRoute>} />
+      <Route path="/branches" element={<ProtectedRoute><PrivateLayout><RoleRoute perm={PERM.VIEW_BRANCHES}><BranchList /></RoleRoute></PrivateLayout></ProtectedRoute>} />
+      <Route path="/users" element={<ProtectedRoute><PrivateLayout><RoleRoute perm={PERM.MANAGE_USERS}><UserList /></RoleRoute></PrivateLayout></ProtectedRoute>} />
+      <Route path="/audit-log" element={<ProtectedRoute><PrivateLayout><RoleRoute perm={PERM.VIEW_AUDIT_LOG}><AuditLogList /></RoleRoute></PrivateLayout></ProtectedRoute>} />
+      <Route path="/notifications" element={<ProtectedRoute><PrivateLayout><RoleRoute perm={PERM.VIEW_NOTIFICATIONS}><NotificationList /></RoleRoute></PrivateLayout></ProtectedRoute>} />
+      <Route path="/tai-san-dam-bao" element={<ProtectedRoute><PrivateLayout><RoleRoute perm={PERM.VIEW_COLLATERAL}><TaiSanDamBaoList /></RoleRoute></PrivateLayout></ProtectedRoute>} />
+      <Route path="/tai-lieu-vay" element={<ProtectedRoute><PrivateLayout><RoleRoute perm={PERM.VIEW_DOCUMENTS}><TaiLieuVayList /></RoleRoute></PrivateLayout></ProtectedRoute>} />
 
       {/* Catch all */}
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 };

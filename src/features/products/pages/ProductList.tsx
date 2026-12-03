@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2 } from 'lucide-react';
+import { Plus, Edit2, Trash2, ShieldCheck, Percent, CalendarRange } from 'lucide-react';
 import { sanPhamVayApi, SanPhamVay, CreateSanPhamVayDTO } from '../../../api/sanpham.api';
 import Table from '../../../components/common/Table';
 import Button from '../../../components/common/Button';
@@ -7,6 +7,9 @@ import Input from '../../../components/common/Input';
 import Modal from '../../../components/common/Modal';
 import StatusBadge from '../../../components/common/StatusBadge';
 import Loading from '../../../components/common/Loading';
+import PageHeader from '../../../components/common/PageHeader';
+import SectionCard from '../../../components/common/SectionCard';
+import StatTile from '../../../components/common/StatTile';
 import { formatCurrency } from '../../../utils/formatters';
 
 const ProductList = () => {
@@ -96,8 +99,8 @@ const ProductList = () => {
     { key: 'trangThai', title: 'Trạng thái', render: (r: SanPhamVay) => <StatusBadge status={r.trangThai} label={r.trangThai === 'HOAT_DONG' ? 'Hoạt động' : 'Không'} color={r.trangThai === 'HOAT_DONG' ? 'green' : 'gray'} /> },
     { key: 'actions', title: '', width: '100px', align: 'center' as const, render: (r: SanPhamVay) => (
       <div className="flex gap-2 justify-center">
-        <button onClick={() => handleEdit(r)} className="p-1 hover:bg-gray-100 rounded"><Edit2 size={16} className="text-blue-600" /></button>
-        <button onClick={() => handleDelete(r.maSanPham)} className="p-1 hover:bg-gray-100 rounded"><Trash2 size={16} className="text-red-600" /></button>
+        <button onClick={() => handleEdit(r)} className="rounded-md p-1.5 text-jade-700 transition-colors hover:bg-slate-100"><Edit2 size={16} /></button>
+        <button onClick={() => handleDelete(r.maSanPham)} className="rounded-md p-1.5 text-[#b42318] transition-colors hover:bg-red-50"><Trash2 size={16} /></button>
       </div>
     )},
   ];
@@ -106,13 +109,16 @@ const ProductList = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-800">Sản phẩm vay</h1>
-        <Button leftIcon={<Plus size={18} />} onClick={() => { setEditing(null); setModalOpen(true); }}>Thêm sản phẩm</Button>
-      </div>
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100">
+      <PageHeader title="Sản phẩm vay" subtitle="Quản lý lãi suất, hạn mức và điều kiện cấp tín dụng." actions={<Button leftIcon={<Plus size={18} />} onClick={() => { setEditing(null); setModalOpen(true); }}>Thêm sản phẩm</Button>} />
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatTile label="Tổng sản phẩm" value={products.length} hint="Danh mục hiện có" />
+        <StatTile label="Đang hoạt động" value={products.filter((p) => p.trangThai === 'HOAT_DONG').length} hint="Có thể cấp mới" icon={<ShieldCheck size={15} />} variant="success" />
+        <StatTile label="Lãi suất" value="Theo sản phẩm" hint="Cấu hình tập trung" icon={<Percent size={15} />} variant="jade" />
+        <StatTile label="Kỳ hạn" value="Min / max" hint="Theo chính sách tín dụng" icon={<CalendarRange size={15} />} variant="navy" />
+      </section>
+      <SectionCard title="Danh mục sản phẩm" description="Kiểm soát điều kiện và hạn mức trước khi tư vấn khách hàng">
         <Table columns={columns} data={products} emptyText="Chưa có sản phẩm" />
-      </div>
+      </SectionCard>
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Sửa sản phẩm' : 'Thêm sản phẩm'} size="lg"
         footer={<><Button variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button><Button loading={saving} onClick={handleSave}>Lưu</Button></>}>
         <div className="grid grid-cols-2 gap-4">

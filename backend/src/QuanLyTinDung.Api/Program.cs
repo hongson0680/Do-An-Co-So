@@ -256,6 +256,16 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+// ---- Lệnh CLI: tạo tài khoản admin (dùng khi DB mới, chưa có user nào)
+//   dotnet run -- create-admin
+// Chạy SAU seed để có vai_tro + chi_nhanh, rồi thoát, không khởi động web host.
+if (args.Contains("create-admin"))
+{
+    using var adminScope = app.Services.CreateScope();
+    var adminContext = adminScope.ServiceProvider.GetRequiredService<AppDbContext>();
+    return await QuanLyTinDung.Api.Tools.AdminUserTool.RunAsync(args, adminContext);
+}
+
 // Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())
 {
@@ -272,3 +282,4 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+return 0;

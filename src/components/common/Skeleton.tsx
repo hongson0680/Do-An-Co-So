@@ -14,9 +14,9 @@ const Loading = ({ size = 'md', text, fullScreen = false }: LoadingProps) => {
   const content = (
     <div className="flex flex-col items-center justify-center gap-3">
       <div
-        className={`${sizes[size]} border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin`}
+        className={`${sizes[size]} border-4 border-slate-200 border-t-jade-600 rounded-full animate-spin`}
       />
-      {text && <p className="text-gray-500 text-sm">{text}</p>}
+      {text && <p className="text-slate-500 text-sm">{text}</p>}
     </div>
   );
 

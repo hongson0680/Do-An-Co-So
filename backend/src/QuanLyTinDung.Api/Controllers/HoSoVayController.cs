@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using QuanLyTinDung.Application.Constants;
 using QuanLyTinDung.Application.DTOs;
 using QuanLyTinDung.Application.Services;
 using QuanLyTinDung.Domain.Entities;
@@ -276,6 +277,16 @@ SELECT CAST(SCOPE_IDENTITY() AS bigint);";
         if (hoSo == null) return NotFound();
 
         var trangThaiCu = hoSo.TrangThai;
+        if (!HoSoVayStateMachine.IsKnown(dto.TrangThai))
+            return BadRequest(new { message = $"Trạng thái không hợp lệ: {dto.TrangThai}" });
+
+        if (!HoSoVayStateMachine.CanTransition(trangThaiCu, dto.TrangThai))
+        {
+            var allowed = HoSoVayStateMachine.AllowedNext(trangThaiCu);
+            var allowedText = allowed.Count == 0 ? "không có" : string.Join(", ", allowed);
+            return BadRequest(new { message = $"Không thể chuyển từ {trangThaiCu} sang {dto.TrangThai}. Trạng thái tiếp theo được phép: {allowedText}." });
+        }
+
         var ngayCapNhat = DateTime.Now;
         DateTime? ngayNop = dto.TrangThai == "DA_NOP" ? DateTime.Now : null;
 

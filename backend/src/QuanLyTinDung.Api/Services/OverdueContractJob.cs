@@ -79,13 +79,14 @@ public class OverdueContractJob : BackgroundService
             .Select(l => new { l.MaHopDong, l.NgayDenHan })
             .ToListAsync(ct);
 
-        // Gom theo hợp đồng, lấy ngày đến hạn muộn nhất (kỳ trễ nhất quyết định)
+        // Gom theo hợp đồng, lấy ngày đến hạn sớm nhất trong các kỳ còn nợ.
+        // Kỳ cũ nhất quyết định số ngày quá hạn của toàn hợp đồng.
         var byContract = overdueRows
             .GroupBy(r => r.MaHopDong)
             .Select(g => new
             {
                 MaHopDong = g.Key,
-                SoNgayTre = (today - g.Max(r => r.NgayDenHan).Date).Days
+                SoNgayTre = (today - g.Min(r => r.NgayDenHan).Date).Days
             })
             .ToList();
 

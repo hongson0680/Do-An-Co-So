@@ -1,8 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Eye, FileText, Calendar, DollarSign, Percent, Hash, CheckCircle2, Clock, CreditCard } from 'lucide-react';
+import {
+  AlertTriangle, CheckCircle2, ChevronRight, Clock3, CreditCard,
+  Eye, FileText, Plus, RefreshCw, Wallet, X,
+} from 'lucide-react';
 import { hopDongApi, HopDongVay } from '../../../api/hopdong.api';
-import { hoSoVayApi } from '../../../api/hosovay.api';
+import { hoSoVayApi, HoSoVay } from '../../../api/hosovay.api';
 import { thanhToanApi } from '../../../api/thanhtoan.api';
 import { exportApi } from '../../../api/export.api';
 import Table from '../../../components/common/Table';
@@ -11,8 +14,11 @@ import Input from '../../../components/common/Input';
 import Select from '../../../components/common/Select';
 import Modal from '../../../components/common/Modal';
 import StatusBadge from '../../../components/common/StatusBadge';
-import Loading from '../../../components/common/Loading';
 import ExportButton from '../../../components/common/ExportButton';
+import PageHeader from '../../../components/common/PageHeader';
+import SectionCard from '../../../components/common/SectionCard';
+import StatTile from '../../../components/common/StatTile';
+import FilterBar from '../../../components/common/FilterBar';
 import { formatCurrency, formatDate } from '../../../utils/formatters';
 import { TRANG_THAI_HOP_DONG } from '../../../utils/constants';
 import { PERM } from '../../../utils/permissions';
@@ -23,6 +29,10 @@ interface ContractFormData {
   ngayBatDau: string;
   ngayDaoHan: string;
   ghiChu?: string;
+}
+
+interface ContractRow extends HopDongVay {
+  maHoSoHienThi?: string;
 }
 
 interface LichTraNoItem {
@@ -36,31 +46,65 @@ interface LichTraNoItem {
   trangThai: string;
 }
 
+type FormErrors = Partial<Record<'maHoSo' | 'ngayBatDau' | 'ngayDaoHan', string>>;
+type PaymentErrors = Partial<Record<'soTienApGoc' | 'soTienApLai' | 'soTienApPhi' | 'ngayThanhToan', string>>;
+
+const getStatusConfig = (status: string) => {
+  const config = TRANG_THAI_HOP_DONG[status as keyof typeof TRANG_THAI_HOP_DONG];
+  return { label: config?.label || status || 'Không xác định', color: (config?.color || 'gray') as 'blue' | 'green' | 'yellow' | 'red' | 'purple' | 'gray' | 'cyan' | 'teal' | 'orange' | 'emerald' };
+};
+
+const getPaymentStatusConfig = (status: string) => {
+  switch (status) {
+    case 'DA_THANH_TOAN': return { label: 'Đã thanh toán', color: 'green' as const };
+    case 'THANH_TOAN_MOT_PHAN': return { label: 'Thanh toán 1 phần', color: 'blue' as const };
+    case 'TRE_HAN': return { label: 'Trễ hạn', color: 'red' as const };
+    default: return { label: 'Chưa thanh toán', color: 'yellow' as const };
+  }
+};
+
+const getMaturityState = (date: string, disbursed?: string) => {
+  if (!disbursed) return { label: 'Chưa giải ngân', color: 'yellow' as const };
+  const days = Math.ceil((new Date(date).getTime() - Date.now()) / 86400000);
+  if (days < 0) return { label: 'Đã đáo hạn', color: 'red' as const };
+  if (days <= 30) return { label: `Còn ${days} ngày`, color: 'yellow' as const };
+  return { label: formatDate(date), color: 'gray' as const };
+};
+
 const ContractList = () => {
   const { can } = usePermission();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [contracts, setContracts] = useState<HopDongVay[]>([]);
+  const [contracts, setContracts] = useState<ContractRow[]>([]);
+  const [approvedLoans, setApprovedLoans] = useState<HoSoVay[]>([]);
   const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [approvedLoans, setApprovedLoans] = useState<any[]>([]);
-  const [formData, setFormData] = useState<ContractFormData>({
-    maHoSo: 0,
-    ngayBatDau: '',
-    ngayDaoHan: '',
-    ghiChu: '',
-  });
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [listError, setListError] = useState('');
+  const [loanLoading, setLoanLoading] = useState(true);
+  const [loanError, setLoanError] = useState('');
 
-  // Chi tiết hợp đồng
+  const [filterStatus, setFilterStatus] = useState('');
+  const [search, setSearch] = useState('');
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [formData, setFormData] = useState<ContractFormData>({ maHoSo: 0, ngayBatDau: '', ngayDaoHan: '', ghiChu: '' });
+  const [formErrors, setFormErrors] = useState<FormErrors>({});
+  const [saving, setSaving] = useState(false);
+  const [createError, setCreateError] = useState('');
+
   const [detailOpen, setDetailOpen] = useState(false);
-  const [selectedDetail, setSelectedDetail] = useState<HopDongVay | null>(null);
+  const [selectedDetail, setSelectedDetail] = useState<ContractRow | null>(null);
   const [lichTraNo, setLichTraNo] = useState<LichTraNoItem[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
 
-  // Modal tạo thanh toán từ lịch trả nợ
-  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [disbursementTarget, setDisbursementTarget] = useState<ContractRow | null>(null);
+  const [disbursing, setDisbursing] = useState(false);
+  const [disbursementError, setDisbursementError] = useState('');
+
+  const [paymentOpen, setPaymentOpen] = useState(false);
   const [payingSchedule, setPayingSchedule] = useState<LichTraNoItem | null>(null);
+  const [paymentSaving, setPaymentSaving] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
+  const [paymentErrors, setPaymentErrors] = useState<PaymentErrors>({});
   const [paymentForm, setPaymentForm] = useState({
     soTienApGoc: 0,
     soTienApLai: 0,
@@ -69,156 +113,211 @@ const ContractList = () => {
     phuongThucThanhToan: 'TIEN_MAT',
     ghiChu: '',
   });
-  const [paymentSaving, setPaymentSaving] = useState(false);
-  const [paymentError, setPaymentError] = useState('');
 
-  useEffect(() => {
-    loadContracts();
-    loadApprovedLoans();
-  }, []);
-
-  // Deep-link: /contracts?maHopDong=123 → mở modal chi tiết của hợp đồng đó
-  // (trước đây param này không được đọc nên link từ PaymentList chỉ "chết").
-  useEffect(() => {
-    const maHopDong = searchParams.get('maHopDong');
-    if (!maHopDong) return;
-    const id = Number(maHopDong);
-    if (!id) return;
-
-    const openDetail = async () => {
-      try {
-        const res = await hopDongApi.getById(id);
-        if (res.data) handleViewDetail(res.data);
-      } catch (err) {
-        console.error('Không mở được hợp đồng từ deep-link:', err);
-      }
-    };
-    openDetail();
-    // Xoá param sau khi dùng để F5 không mở lại modal
-    searchParams.delete('maHopDong');
-    setSearchParams(searchParams, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const loadContracts = async () => {
     setLoading(true);
+    setListError('');
     try {
-      const response = await hopDongApi.getAll({ pageSize: 100 });
-      setContracts(response.data.items);
+      const response = await hopDongApi.getAll({ pageSize: 500 });
+      setContracts(response.data.items as ContractRow[]);
     } catch (err) {
-      console.error('Failed to load:', err);
+      console.error('Failed to load contracts:', err);
+      setListError('Không thể tải danh sách hợp đồng. Kiểm tra kết nối và thử lại.');
     } finally {
       setLoading(false);
     }
   };
 
   const loadApprovedLoans = async () => {
+    setLoanLoading(true);
+    setLoanError('');
     try {
-      const response = await hoSoVayApi.getAll({ pageSize: 100, trangThai: 'DA_PHE_DUYET' });
+      const response = await hoSoVayApi.getAll({ pageSize: 500, trangThai: 'DA_PHE_DUYET' });
       setApprovedLoans(response.data.items);
     } catch (err) {
-      console.error('Failed to load loans:', err);
+      console.error('Failed to load approved loans:', err);
+      setLoanError('Không thể tải hồ sơ đã phê duyệt.');
+    } finally {
+      setLoanLoading(false);
     }
   };
 
-  const handleOpenModal = () => {
-    setError('');
+  useEffect(() => {
+    void Promise.allSettled([loadContracts(), loadApprovedLoans()]);
+  }, []);
+
+  useEffect(() => {
+    const id = Number(searchParams.get('maHopDong'));
+    if (!id) return;
+    const openDeepLink = async () => {
+      try {
+        const response = await hopDongApi.getById(id);
+        await handleViewDetail(response.data as ContractRow);
+      } catch (err) {
+        console.error('Không mở được hợp đồng từ deep-link:', err);
+      }
+    };
+    void openDeepLink();
+    searchParams.delete('maHopDong');
+    setSearchParams(searchParams, { replace: true });
+    // Chỉ xử lý deep-link một lần khi trang được mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!detailOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDetailOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [detailOpen]);
+
+  const filteredContracts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return contracts.filter((contract) => {
+      if (filterStatus && contract.trangThai !== filterStatus) return false;
+      if (!q) return true;
+      return [contract.soHopDong, contract.maHoSoHienThi, String(contract.maHoSo)]
+        .some((value) => String(value || '').toLowerCase().includes(q));
+    });
+  }, [contracts, filterStatus, search]);
+
+  const stats = useMemo(() => ({
+    total: filteredContracts.length,
+    active: filteredContracts.filter((c) => c.trangThai === 'HOAT_DONG').length,
+    pendingDisbursement: filteredContracts.filter((c) => !c.ngayGiaiNgan).length,
+    overdue: filteredContracts.filter((c) => ['QUA_HAN', 'QUA_HAN_30', 'QUA_HAN_60'].includes(c.trangThai)).length,
+    principal: filteredContracts.reduce((sum, c) => sum + (c.tienGoc || 0), 0),
+    receivable: filteredContracts.reduce((sum, c) => sum + (c.tongPhaiTra || 0), 0),
+  }), [filteredContracts]);
+
+  const openCreate = () => {
     setFormData({ maHoSo: 0, ngayBatDau: '', ngayDaoHan: '', ghiChu: '' });
-    setModalOpen(true);
+    setFormErrors({});
+    setCreateError('');
+    setCreateOpen(true);
+  };
+
+  const validateContractForm = () => {
+    const errors: FormErrors = {};
+    if (!formData.maHoSo) errors.maHoSo = 'Vui lòng chọn hồ sơ đã phê duyệt.';
+    if (!formData.ngayBatDau) errors.ngayBatDau = 'Vui lòng chọn ngày bắt đầu.';
+    if (!formData.ngayDaoHan) errors.ngayDaoHan = 'Vui lòng chọn ngày đáo hạn.';
+    if (formData.ngayBatDau && formData.ngayDaoHan && formData.ngayDaoHan <= formData.ngayBatDau) errors.ngayDaoHan = 'Ngày đáo hạn phải sau ngày bắt đầu.';
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
   const handleSave = async () => {
-    if (!formData.maHoSo || !formData.ngayBatDau || !formData.ngayDaoHan) {
-      setError('Vui long dien day du thong tin bat buoc');
-      return;
-    }
+    if (!validateContractForm()) return;
     setSaving(true);
-    setError('');
+    setCreateError('');
     try {
-      await hopDongApi.create(formData as any);
-      setModalOpen(false);
-      // Phải reload cả danh sách hồ sơ chờ: sau khi tạo hợp đồng, hồ sơ đó
-      // đã có hợp đồng → không còn hợp lệ để chọn. Trước đây danh sách cũ
-      // không được refresh → submit lần 2 bị backend trả 400.
+      await hopDongApi.create(formData);
+      setCreateOpen(false);
       await Promise.all([loadContracts(), loadApprovedLoans()]);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Luu that bai');
+    } catch (err: unknown) {
+      const responseError = err as { response?: { data?: { message?: string } } };
+      setCreateError(responseError.response?.data?.message || 'Không thể tạo hợp đồng. Vui lòng thử lại.');
     } finally {
       setSaving(false);
     }
   };
 
-  const handleGiaiNgan = async (id: number) => {
-    if (confirm('Xac nhan giai ngan?')) {
-      try {
-        await hopDongApi.giaiNgan(id);
-        loadContracts();
-      } catch (err) {
-        console.error('Failed:', err);
-      }
-    }
-  };
-
-  const handleViewDetail = async (contract: HopDongVay) => {
+  const handleViewDetail = async (contract: ContractRow) => {
     setSelectedDetail(contract);
     setDetailOpen(true);
     setDetailLoading(true);
+    setDetailError('');
     setLichTraNo([]);
     try {
-      const res = await hopDongApi.getLichTraNo(contract.maHopDong);
-      setLichTraNo(res.data as LichTraNoItem[]);
+      const response = await hopDongApi.getLichTraNo(contract.maHopDong);
+      setLichTraNo(response.data as LichTraNoItem[]);
     } catch (err) {
-      console.error('Failed to load lich tra no:', err);
+      console.error('Failed to load repayment schedule:', err);
+      setDetailError('Không thể tải lịch trả nợ. Vui lòng thử lại.');
     } finally {
       setDetailLoading(false);
     }
   };
 
-  const getLoanOptions = (loans: any[]) => {
-    return loans.map((loan) => ({
-      value: loan.maHoSo,
-      label: `${loan.maHoSoHienThi} - ${loan.tenKhachHang} - ${formatCurrency(loan.soTienDeNghi)}`,
-    }));
-  };
-
-  const getPaymentStatusConfig = (status: string) => {
-    switch (status) {
-      case 'DA_THANH_TOAN':
-        return { label: 'Đã TT', color: 'green' as const };
-      case 'THANH_TOAN_MOT_PHAN':
-        return { label: 'TT 1 phần', color: 'blue' as const };
-      case 'TRE_HAN':
-        return { label: 'Trễ hạn', color: 'red' as const };
-      case 'CHUA_THANH_TOAN':
-      default:
-        return { label: 'Chưa TT', color: 'yellow' as const };
+  const reloadSchedule = async () => {
+    if (!selectedDetail) return;
+    setDetailLoading(true);
+    setDetailError('');
+    try {
+      const response = await hopDongApi.getLichTraNo(selectedDetail.maHopDong);
+      setLichTraNo(response.data as LichTraNoItem[]);
+    } catch (err) {
+      setDetailError('Không thể tải lịch trả nợ. Vui lòng thử lại.');
+    } finally {
+      setDetailLoading(false);
     }
   };
 
-  const handleOpenPayment = (item: LichTraNoItem) => {
+  const handleDisbursement = async () => {
+    if (!disbursementTarget) return;
+    setDisbursing(true);
+    setDisbursementError('');
+    try {
+      await hopDongApi.giaiNgan(disbursementTarget.maHopDong);
+      const updated = { ...disbursementTarget, ngayGiaiNgan: new Date().toISOString(), trangThai: 'HOAT_DONG' as const };
+      setContracts((prev) => prev.map((contract) => contract.maHopDong === updated.maHopDong ? updated : contract));
+      if (selectedDetail?.maHopDong === updated.maHopDong) setSelectedDetail(updated);
+      setDisbursementTarget(null);
+      await loadContracts();
+    } catch (err: unknown) {
+      const responseError = err as { response?: { data?: { message?: string } } };
+      setDisbursementError(responseError.response?.data?.message || 'Không thể giải ngân hợp đồng. Vui lòng thử lại.');
+    } finally {
+      setDisbursing(false);
+    }
+  };
+
+  const openPayment = (item: LichTraNoItem) => {
     if (!selectedDetail) return;
     setPayingSchedule(item);
+    setPaymentErrors({});
+    setPaymentError('');
     setPaymentForm({
       soTienApGoc: item.gocPhaiTra,
       soTienApLai: item.laiPhaiTra,
-      soTienApPhi: 0,
+      soTienApPhi: item.phiPhat || 0,
       ngayThanhToan: new Date().toISOString().split('T')[0],
       phuongThucThanhToan: 'TIEN_MAT',
       ghiChu: '',
     });
-    setPaymentError('');
-    setPaymentModalOpen(true);
+    setPaymentOpen(true);
   };
 
-  const handleSubmitPayment = async () => {
-    if (!selectedDetail || !payingSchedule) return;
+  const validatePayment = () => {
+    const errors: PaymentErrors = {};
+    if (paymentForm.soTienApGoc < 0) errors.soTienApGoc = 'Số tiền không được âm.';
+    if (paymentForm.soTienApLai < 0) errors.soTienApLai = 'Số tiền không được âm.';
+    if (paymentForm.soTienApPhi < 0) errors.soTienApPhi = 'Số tiền không được âm.';
+    if (!paymentForm.ngayThanhToan) errors.ngayThanhToan = 'Vui lòng chọn ngày thanh toán.';
+    if (paymentForm.soTienApGoc + paymentForm.soTienApLai + paymentForm.soTienApPhi <= 0) errors.soTienApGoc = 'Tổng tiền thanh toán phải lớn hơn 0.';
+    setPaymentErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const submitPayment = async () => {
+    if (!selectedDetail || !payingSchedule || !validatePayment()) return;
     setPaymentSaving(true);
     setPaymentError('');
     try {
+      const total = paymentForm.soTienApGoc + paymentForm.soTienApLai + paymentForm.soTienApPhi;
       await thanhToanApi.create({
         maLichTraNo: payingSchedule.maLichTraNo,
         maHopDong: selectedDetail.maHopDong,
         maHoSo: selectedDetail.maHoSo,
-        soTienDaTra: paymentForm.soTienApGoc + paymentForm.soTienApLai + paymentForm.soTienApPhi,
+        soTienDaTra: total,
         soTienApGoc: paymentForm.soTienApGoc,
         soTienApLai: paymentForm.soTienApLai,
         soTienApPhi: paymentForm.soTienApPhi,
@@ -226,12 +325,11 @@ const ContractList = () => {
         phuongThucThanhToan: paymentForm.phuongThucThanhToan,
         ghiChu: paymentForm.ghiChu || undefined,
       });
-      setPaymentModalOpen(false);
-      // Reload lich tra no de cap nhat trang thai moi
-      const res = await hopDongApi.getLichTraNo(selectedDetail.maHopDong);
-      setLichTraNo(res.data as LichTraNoItem[]);
-    } catch (err: any) {
-      setPaymentError(err.response?.data?.message || 'Lưu thanh toán thất bại');
+      setPaymentOpen(false);
+      await Promise.all([reloadSchedule(), loadContracts()]);
+    } catch (err: unknown) {
+      const responseError = err as { response?: { data?: { message?: string } } };
+      setPaymentError(responseError.response?.data?.message || 'Không thể lưu thanh toán. Vui lòng thử lại.');
     } finally {
       setPaymentSaving(false);
     }
@@ -240,428 +338,61 @@ const ContractList = () => {
   const columns = [
     {
       key: 'soHopDong',
-      title: 'So HD',
-      render: (r: HopDongVay) => <span className="font-medium text-blue-600">{r.soHopDong || 'Chua co'}</span>,
+      title: 'Hợp đồng',
+      render: (r: ContractRow) => <div><p className="font-medium text-jade-700">{r.soHopDong || 'Chưa có số'}</p><p className="mt-0.5 text-xs text-slate-500">{r.maHoSoHienThi || `HS#${r.maHoSo}`}</p></div>,
     },
-    { key: 'maHoSo', title: 'Ma HS' },
-    {
-      key: 'tienGoc',
-      title: 'So tien vay',
-      align: 'right' as const,
-      render: (r: HopDongVay) => formatCurrency(r.tienGoc || 0),
-    },
-    {
-      key: 'laiSuat',
-      title: 'Lai suat',
-      align: 'center' as const,
-      render: (r: HopDongVay) => ((r.laiSuat || 0) * 100).toFixed(2) + '%',
-    },
-    {
-      key: 'ngayBatDau',
-      title: 'Ngay bat dau',
-      render: (r: HopDongVay) => formatDate(r.ngayBatDau),
-    },
-    {
-      key: 'ngayDaoHan',
-      title: 'Ngay dao han',
-      render: (r: HopDongVay) => formatDate(r.ngayDaoHan),
-    },
-    {
-      key: 'trangThai',
-      title: 'Trang thai',
-      render: (r: HopDongVay) => {
-        const config = TRANG_THAI_HOP_DONG[r.trangThai as keyof typeof TRANG_THAI_HOP_DONG];
-        return <StatusBadge status={r.trangThai} label={config?.label || 'Khong xac dinh'} color={(config?.color as any) || 'gray'} />;
-      },
-    },
-    {
-      key: 'actions',
-      title: '',
-      width: '120px',
-      render: (r: HopDongVay) => (
-        <div className="flex gap-2">
-          {!r.ngayGiaiNgan && r.trangThai === 'HOAT_DONG' && can(PERM.DISBURSE) && (
-            <Button size="sm" onClick={() => handleGiaiNgan(r.maHopDong)}>Giai ngan</Button>
-          )}
-          <button
-            type="button"
-            onClick={() => handleViewDetail(r)}
-            className="p-1.5 hover:bg-gray-100 rounded transition-colors"
-            title="Xem chi tiết"
-            aria-label="Xem chi tiết hợp đồng"
-          >
-            <Eye size={16} className="text-blue-600" />
-          </button>
-        </div>
-      ),
-    },
+    { key: 'tienGoc', title: 'Tiền gốc', align: 'right' as const, render: (r: ContractRow) => <span className="font-semibold tabular-nums">{formatCurrency(r.tienGoc || 0)}</span> },
+    { key: 'laiSuat', title: 'Lãi suất', align: 'center' as const, render: (r: ContractRow) => <span className="font-mono tabular-nums">{((r.laiSuat || 0) * 100).toFixed(2)}%</span> },
+    { key: 'ngayDaoHan', title: 'Đáo hạn', render: (r: ContractRow) => { const state = getMaturityState(r.ngayDaoHan, r.ngayGiaiNgan); return <div><StatusBadge status={state.label} label={state.label} color={state.color} size="sm" />{state.label !== 'Chưa giải ngân' && <p className="mt-1 text-xs text-slate-500">{formatDate(r.ngayDaoHan)}</p>}</div>; } },
+    { key: 'trangThai', title: 'Trạng thái', render: (r: ContractRow) => { const config = getStatusConfig(r.trangThai); return <StatusBadge status={r.trangThai} label={config.label} color={config.color} />; } },
+    { key: 'actions', title: '', width: '160px', render: (r: ContractRow) => <div className="flex items-center justify-end gap-2">{!r.ngayGiaiNgan && r.trangThai === 'HOAT_DONG' && can(PERM.DISBURSE) && <Button size="sm" onClick={(event) => { event.stopPropagation(); setDisbursementError(''); setDisbursementTarget(r); }}>Giải ngân</Button>}<button type="button" onClick={(event) => { event.stopPropagation(); void handleViewDetail(r); }} className="rounded-md p-1.5 text-jade-700 hover:bg-slate-100" title="Xem chi tiết" aria-label="Xem chi tiết hợp đồng"><Eye size={16} /></button></div> },
   ];
 
-  if (loading) return <Loading text="Dang tai..." />;
+  const scheduleTotals = useMemo(() => ({
+    principal: lichTraNo.reduce((sum, item) => sum + item.gocPhaiTra, 0),
+    interest: lichTraNo.reduce((sum, item) => sum + item.laiPhaiTra, 0),
+    fees: lichTraNo.reduce((sum, item) => sum + (item.phiPhat || 0), 0),
+  }), [lichTraNo]);
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-800">Hop dong vay</h1>
-        <div className="flex items-center gap-2">
-          <ExportButton
-            label="HD"
-            onExport={(format) => exportApi.exportHopDong({ format })}
-          />
-          {can(PERM.CREATE_CONTRACT) && (
-            <Button leftIcon={<Plus size={18} />} onClick={handleOpenModal}>Tao hop dong</Button>
-          )}
+      <PageHeader eyebrow="Servicing · Danh mục tín dụng" eyebrowIcon={<Wallet size={15} />} title="Hợp đồng vay" subtitle="Theo dõi hiệu lực, giải ngân và lịch trả nợ của danh mục hợp đồng." actions={<><ExportButton label="HĐ" onExport={(format) => exportApi.exportHopDong({ format })} />{can(PERM.CREATE_CONTRACT) && <Button leftIcon={<Plus size={18} />} onClick={openCreate}>Tạo hợp đồng</Button>}</>} />
+
+      <section aria-label="Chỉ số hợp đồng" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label="Tổng hợp đồng" value={stats.total} hint="Theo bộ lọc hiện tại" icon={<FileText size={15} />} />
+        <StatTile label="Đang hoạt động" value={stats.active} hint="Hợp đồng đã ghi nhận" icon={<CheckCircle2 size={15} />} variant="success" animateDelayMs={40} />
+        <StatTile label="Chưa giải ngân" value={stats.pendingDisbursement} hint="Cần xử lý tiếp" icon={<Clock3 size={15} />} variant={stats.pendingDisbursement > 0 ? 'amber' : 'neutral'} animateDelayMs={80} />
+        <StatTile label="Quá hạn" value={stats.overdue} hint={`Gốc danh mục ${formatCurrency(stats.principal)}`} icon={<AlertTriangle size={15} />} variant={stats.overdue > 0 ? 'danger' : 'navy'} animateDelayMs={120} />
+      </section>
+
+      <FilterBar eyebrow="Tìm kiếm & lọc hợp đồng">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
+          <Input label="Tìm hợp đồng / hồ sơ" placeholder="Nhập số HĐ hoặc mã HS" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <Select label="Trạng thái" value={filterStatus} onChange={(value) => setFilterStatus(String(value))} options={[{ value: '', label: 'Tất cả trạng thái' }, ...Object.entries(TRANG_THAI_HOP_DONG).map(([value, config]) => ({ value, label: config.label }))]} />
         </div>
-      </div>
+        {(search || filterStatus) && <button type="button" onClick={() => { setSearch(''); setFilterStatus(''); }} className="inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900"><X size={15} />Xóa lọc</button>}
+      </FilterBar>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100">
-        <Table columns={columns} data={contracts} emptyText="Chua co hop dong" />
-      </div>
+      {listError ? <div role="alert" className="flex flex-col items-center justify-center rounded-panel border border-red-200 bg-red-50 px-5 py-14 text-center"><p className="text-sm font-semibold text-[#8f1d14]">{listError}</p><button type="button" onClick={() => void loadContracts()} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-md bg-[#b42318] px-4 text-sm font-semibold text-white hover:bg-[#8f1d14]"><RefreshCw size={15} />Thử lại</button></div> : <SectionCard title="Danh mục hợp đồng" description={`${filteredContracts.length} hợp đồng theo bộ lọc`} meta={<span className="text-xs font-medium tabular-nums text-slate-500">Tổng phải trả: {formatCurrency(stats.receivable)}</span>}><Table columns={columns} data={filteredContracts} loading={loading} emptyText="Chưa có hợp đồng" emptyDescription="Tạo hợp đồng từ hồ sơ đã phê duyệt hoặc thử thay đổi bộ lọc." onRowClick={(contract) => void handleViewDetail(contract)} /></SectionCard>}
 
-      <Modal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title="Tao hop dong moi"
-        size="md"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>Huy</Button>
-            <Button loading={saving} onClick={handleSave}>Luu</Button>
-          </>
-        }
-      >
+      <Modal open={createOpen} onClose={() => !saving && setCreateOpen(false)} title="Tạo hợp đồng vay" size="md" footer={<><Button variant="outline" onClick={() => setCreateOpen(false)} disabled={saving}>Hủy</Button><Button loading={saving} onClick={handleSave} rightIcon={<ChevronRight size={15} />}>Lưu hợp đồng</Button></>}>
         <div className="space-y-4">
-          {error && <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg">{error}</div>}
-          <Select
-            label="Ho so da phe duyet"
-            value={formData.maHoSo}
-            onChange={(value) => setFormData({ ...formData, maHoSo: Number(value) })}
-            options={getLoanOptions(approvedLoans)}
-            placeholder="Chon ho so"
-          />
-          <div className="grid grid-cols-2 gap-4">
-            <Input
-              label="Ngay bat dau"
-              type="date"
-              value={formData.ngayBatDau}
-              onChange={(e) => setFormData({ ...formData, ngayBatDau: e.target.value })}
-            />
-            <Input
-              label="Ngay dao han"
-              type="date"
-              value={formData.ngayDaoHan}
-              onChange={(e) => setFormData({ ...formData, ngayDaoHan: e.target.value })}
-            />
-          </div>
-          <Input
-            label="Ghi chu"
-            value={formData.ghiChu || ''}
-            onChange={(e) => setFormData({ ...formData, ghiChu: e.target.value })}
-          />
+          {createError && <div role="alert" className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{createError}</div>}
+          <div><p className="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">Hồ sơ đã phê duyệt</p><Select label="Hồ sơ vay" value={formData.maHoSo} onChange={(value) => { setFormErrors((prev) => ({ ...prev, maHoSo: undefined })); setFormData({ ...formData, maHoSo: Number(value) }); }} options={approvedLoans.map((loan) => ({ value: loan.maHoSo, label: `${loan.maHoSoHienThi} · ${loan.tenKhachHang} · ${formatCurrency(loan.soTienDeNghi)}` }))} placeholder={loanLoading ? 'Đang tải hồ sơ...' : loanError ? 'Không tải được hồ sơ' : 'Chọn hồ sơ'} disabled={loanLoading || approvedLoans.length === 0} error={formErrors.maHoSo} />{loanError && <p className="mt-1.5 text-xs text-red-700">{loanError} <button type="button" onClick={() => void loadApprovedLoans()} className="font-semibold underline">Thử lại</button></p>}{!loanLoading && !loanError && approvedLoans.length === 0 && <p className="mt-1.5 text-xs text-slate-500">Chưa có hồ sơ ở trạng thái đã phê duyệt.</p>}</div>
+          <div className="grid grid-cols-2 gap-4"><Input label="Ngày bắt đầu" type="date" value={formData.ngayBatDau} onChange={(event) => { setFormErrors((prev) => ({ ...prev, ngayBatDau: undefined })); setFormData({ ...formData, ngayBatDau: event.target.value }); }} error={formErrors.ngayBatDau} /><Input label="Ngày đáo hạn" type="date" value={formData.ngayDaoHan} onChange={(event) => { setFormErrors((prev) => ({ ...prev, ngayDaoHan: undefined })); setFormData({ ...formData, ngayDaoHan: event.target.value }); }} error={formErrors.ngayDaoHan} /></div>
+          <Input label="Ghi chú" value={formData.ghiChu || ''} onChange={(event) => setFormData({ ...formData, ghiChu: event.target.value })} helperText="Ngày đáo hạn phải sau ngày bắt đầu theo quy tắc backend." />
         </div>
       </Modal>
 
-      {/* Modal chi tiết hợp đồng */}
-      <Modal
-        open={detailOpen}
-        onClose={() => setDetailOpen(false)}
-        title="Chi tiết hợp đồng vay"
-        size="xl"
-      >
-        {selectedDetail && (
-          <div className="space-y-5">
-            {/* Thông tin chung */}
-            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-lg border border-blue-100">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <FileText className="w-5 h-5 text-blue-600" />
-                  <h3 className="font-semibold text-gray-800">Thông tin hợp đồng</h3>
-                </div>
-                <StatusBadge
-                  status={selectedDetail.trangThai}
-                  label={TRANG_THAI_HOP_DONG[selectedDetail.trangThai as keyof typeof TRANG_THAI_HOP_DONG]?.label || selectedDetail.trangThai}
-                  color={(TRANG_THAI_HOP_DONG[selectedDetail.trangThai as keyof typeof TRANG_THAI_HOP_DONG]?.color as any) || 'gray'}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="flex items-start gap-2">
-                  <Hash className="w-4 h-4 text-gray-400 mt-0.5" />
-                  <div>
-                    <p className="text-gray-500">Số hợp đồng</p>
-                    <p className="font-medium text-blue-700">{selectedDetail.soHopDong}</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <FileText className="w-4 h-4 text-gray-400 mt-0.5" />
-                  <div>
-                    <p className="text-gray-500">Mã hồ sơ</p>
-                    <p className="font-medium">{selectedDetail.maHoSo}</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <DollarSign className="w-4 h-4 text-gray-400 mt-0.5" />
-                  <div>
-                    <p className="text-gray-500">Số tiền gốc</p>
-                    <p className="font-semibold text-green-700">{formatCurrency(selectedDetail.tienGoc)}</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <Percent className="w-4 h-4 text-gray-400 mt-0.5" />
-                  <div>
-                    <p className="text-gray-500">Lãi suất</p>
-                    <p className="font-medium">{((selectedDetail.laiSuat || 0) * 100).toFixed(2)}%/năm</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <Calendar className="w-4 h-4 text-gray-400 mt-0.5" />
-                  <div>
-                    <p className="text-gray-500">Ngày bắt đầu</p>
-                    <p className="font-medium">{formatDate(selectedDetail.ngayBatDau)}</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <Calendar className="w-4 h-4 text-gray-400 mt-0.5" />
-                  <div>
-                    <p className="text-gray-500">Ngày đáo hạn</p>
-                    <p className="font-medium">{formatDate(selectedDetail.ngayDaoHan)}</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-gray-400 mt-0.5" />
-                  <div>
-                    <p className="text-gray-500">Ngày giải ngân</p>
-                    <p className="font-medium">
-                      {selectedDetail.ngayGiaiNgan ? formatDate(selectedDetail.ngayGiaiNgan) : <span className="text-orange-600">Chưa giải ngân</span>}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <DollarSign className="w-4 h-4 text-gray-400 mt-0.5" />
-                  <div>
-                    <p className="text-gray-500">Tổng phải trả</p>
-                    <p className="font-medium">{selectedDetail.tongPhaiTra ? formatCurrency(selectedDetail.tongPhaiTra) : '-'}</p>
-                  </div>
-                </div>
-              </div>
-              {selectedDetail.ghiChu && (
-                <div className="mt-3 pt-3 border-t border-blue-100">
-                  <p className="text-gray-500 text-xs">Ghi chú</p>
-                  <p className="text-sm text-gray-700">{selectedDetail.ghiChu}</p>
-                </div>
-              )}
-            </div>
-
-            {/* Lịch trả nợ */}
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-indigo-600" />
-                  <h3 className="font-semibold text-gray-800">
-                    Lịch trả nợ ({lichTraNo.length} kỳ)
-                  </h3>
-                </div>
-                {lichTraNo.length > 0 && (
-                  <ExportButton
-                    label="lịch trả nợ"
-                    size="sm"
-                    onExport={(format) => exportApi.exportLichTraNo(selectedDetail.maHopDong, format)}
-                  />
-                )}
-              </div>
-              {detailLoading ? (
-                <div className="text-center py-8 text-gray-500">Đang tải lịch trả nợ...</div>
-              ) : lichTraNo.length === 0 ? (
-                <div className="text-center py-8 bg-gray-50 rounded-lg text-gray-500">
-                  Hợp đồng chưa có lịch trả nợ
-                </div>
-              ) : (
-                <div className="border rounded-lg overflow-hidden">
-                  <div className="overflow-x-auto max-h-96">
-                    <table className="min-w-full divide-y divide-gray-200 text-sm">
-                      <thead className="bg-gray-50 sticky top-0">
-                        <tr>
-                          <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Mã kỳ</th>
-                          <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Kỳ</th>
-                          <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Ngày đến hạn</th>
-                          <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">Gốc</th>
-                          <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">Lãi</th>
-                          <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">Tổng</th>
-                          <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase">Trạng thái</th>
-                          <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase">Thao tác</th>
-                        </tr>
-                      </thead>
-                      <tbody className="bg-white divide-y divide-gray-200">
-                        {lichTraNo.map((item) => {
-                          const statusCfg = getPaymentStatusConfig(item.trangThai);
-                          return (
-                            <tr key={item.maLichTraNo} className="hover:bg-gray-50">
-                              <td className="px-3 py-2 text-gray-500 text-xs">#{item.maLichTraNo}</td>
-                              <td className="px-3 py-2 font-medium">{item.kyThanhToan}</td>
-                              <td className="px-3 py-2">{formatDate(item.ngayDenHan)}</td>
-                              <td className="px-3 py-2 text-right">{formatCurrency(item.gocPhaiTra)}</td>
-                              <td className="px-3 py-2 text-right text-orange-600">{formatCurrency(item.laiPhaiTra)}</td>
-                              <td className="px-3 py-2 text-right font-semibold">
-                                {formatCurrency(item.gocPhaiTra + item.laiPhaiTra + (item.phiPhat || 0))}
-                              </td>
-                              <td className="px-3 py-2 text-center">
-                                <StatusBadge
-                                  status={item.trangThai}
-                                  label={statusCfg.label}
-                                  color={statusCfg.color}
-                                />
-                              </td>
-                              <td className="px-3 py-2 text-center">
-                                {item.trangThai !== 'DA_THANH_TOAN' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenPayment(item)}
-                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs text-white bg-blue-600 hover:bg-blue-700 rounded transition-colors"
-                                    title="Tạo thanh toán cho kỳ này"
-                                  >
-                                    <CreditCard size={12} />
-                                    Thanh toán
-                                  </button>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Tổng kết */}
-            {lichTraNo.length > 0 && (
-              <div className="bg-gray-50 p-4 rounded-lg grid grid-cols-3 gap-4 text-sm">
-                <div>
-                  <p className="text-gray-500 text-xs">Tổng gốc</p>
-                  <p className="font-semibold text-gray-800">
-                    {formatCurrency(lichTraNo.reduce((sum, item) => sum + item.gocPhaiTra, 0))}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-gray-500 text-xs">Tổng lãi</p>
-                  <p className="font-semibold text-orange-600">
-                    {formatCurrency(lichTraNo.reduce((sum, item) => sum + item.laiPhaiTra, 0))}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-gray-500 text-xs">Tổng phải trả</p>
-                  <p className="font-semibold text-blue-700">
-                    {formatCurrency(lichTraNo.reduce((sum, item) => sum + item.gocPhaiTra + item.laiPhaiTra, 0))}
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+      <Modal open={disbursementTarget !== null} onClose={() => !disbursing && setDisbursementTarget(null)} title="Xác nhận giải ngân" size="md" footer={<><Button variant="outline" onClick={() => setDisbursementTarget(null)} disabled={disbursing}>Hủy</Button><Button loading={disbursing} onClick={() => void handleDisbursement()} leftIcon={<Wallet size={15} />}>Xác nhận giải ngân</Button></>}>
+        {disbursementTarget && <div className="space-y-4">{disbursementError && <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{disbursementError}</div>}<div className="rounded-lg border border-amber-200 bg-amber-50 p-4"><p className="text-sm font-semibold text-amber-950">Kiểm tra trước khi giải ngân</p><dl className="mt-3 grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-amber-800">Số hợp đồng</dt><dd className="mt-0.5 font-semibold text-slate-900">{disbursementTarget.soHopDong}</dd></div><div><dt className="text-xs text-amber-800">Hồ sơ liên kết</dt><dd className="mt-0.5 font-semibold text-slate-900">{disbursementTarget.maHoSoHienThi || `HS#${disbursementTarget.maHoSo}`}</dd></div><div className="col-span-2"><dt className="text-xs text-amber-800">Số tiền giải ngân</dt><dd className="mt-0.5 text-lg font-bold tabular-nums text-emerald-700">{formatCurrency(disbursementTarget.tienGoc)}</dd></div></dl></div><p className="text-sm leading-6 text-slate-600">Thao tác này sẽ ghi nhận ngày giải ngân và chuyển hồ sơ vay sang trạng thái đã giải ngân.</p></div>}
       </Modal>
 
-      {/* Modal tạo thanh toán cho kỳ */}
-      <Modal
-        open={paymentModalOpen}
-        onClose={() => setPaymentModalOpen(false)}
-        title="Tạo thanh toán"
-        size="md"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setPaymentModalOpen(false)}>Hủy</Button>
-            <Button loading={paymentSaving} onClick={handleSubmitPayment}>Lưu thanh toán</Button>
-          </>
-        }
-      >
-        {payingSchedule && selectedDetail && (
-          <div className="space-y-4">
-            {paymentError && (
-              <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">
-                {paymentError}
-              </div>
-            )}
-
-            {/* Thông tin kỳ thanh toán */}
-            <div className="bg-blue-50 border border-blue-100 p-4 rounded-lg space-y-1 text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Hợp đồng:</span>
-                <span className="font-medium text-blue-700">{selectedDetail.soHopDong}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Mã kỳ:</span>
-                <span className="font-medium">#{payingSchedule.maLichTraNo}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Kỳ thanh toán:</span>
-                <span className="font-medium">Kỳ {payingSchedule.kyThanhToan}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Ngày đến hạn:</span>
-                <span className="font-medium">{formatDate(payingSchedule.ngayDenHan)}</span>
-              </div>
-              <div className="flex justify-between pt-2 border-t border-blue-200">
-                <span className="text-gray-600">Tổng phải trả:</span>
-                <span className="font-bold text-blue-700">
-                  {formatCurrency(payingSchedule.gocPhaiTra + payingSchedule.laiPhaiTra + (payingSchedule.phiPhat || 0))}
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <Input
-                label="Số tiền áp gốc"
-                type="number"
-                value={paymentForm.soTienApGoc}
-                onChange={(e) => setPaymentForm({ ...paymentForm, soTienApGoc: Number(e.target.value) })}
-              />
-              <Input
-                label="Số tiền áp lãi"
-                type="number"
-                value={paymentForm.soTienApLai}
-                onChange={(e) => setPaymentForm({ ...paymentForm, soTienApLai: Number(e.target.value) })}
-              />
-              <Input
-                label="Số tiền phạt (nếu có)"
-                type="number"
-                value={paymentForm.soTienApPhi}
-                onChange={(e) => setPaymentForm({ ...paymentForm, soTienApPhi: Number(e.target.value) })}
-              />
-              <Input
-                label="Ngày thanh toán"
-                type="date"
-                value={paymentForm.ngayThanhToan}
-                onChange={(e) => setPaymentForm({ ...paymentForm, ngayThanhToan: e.target.value })}
-              />
-              <Select
-                label="Phương thức"
-                value={paymentForm.phuongThucThanhToan}
-                onChange={(value) => setPaymentForm({ ...paymentForm, phuongThucThanhToan: String(value) })}
-                options={[
-                  { value: 'TIEN_MAT', label: 'Tiền mặt' },
-                  { value: 'CHUYEN_KHOAN', label: 'Chuyển khoản' },
-                  { value: 'THE', label: 'Thẻ' },
-                ]}
-                className="col-span-2"
-              />
-              <Input
-                label="Ghi chú"
-                value={paymentForm.ghiChu}
-                onChange={(e) => setPaymentForm({ ...paymentForm, ghiChu: e.target.value })}
-                className="col-span-2"
-              />
-            </div>
-
-            <div className="bg-gray-50 p-3 rounded-lg flex justify-between text-sm">
-              <span className="text-gray-600">Tổng tiền thanh toán:</span>
-              <span className="font-bold text-green-700">
-                {formatCurrency(
-                  paymentForm.soTienApGoc + paymentForm.soTienApLai + paymentForm.soTienApPhi
-                )}
-              </span>
-            </div>
-          </div>
-        )}
+      <Modal open={paymentOpen} onClose={() => !paymentSaving && setPaymentOpen(false)} title="Tạo thanh toán" size="md" footer={<><Button variant="outline" onClick={() => setPaymentOpen(false)} disabled={paymentSaving}>Hủy</Button><Button loading={paymentSaving} onClick={() => void submitPayment()}>Lưu thanh toán</Button></>}>
+        {payingSchedule && selectedDetail && <div className="space-y-4">{paymentError && <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{paymentError}</div>}<div className="rounded-lg border border-jade-200 bg-jade-50/60 p-4 text-sm"><div className="flex justify-between"><span className="text-slate-600">Hợp đồng</span><strong className="text-jade-700">{selectedDetail.soHopDong}</strong></div><div className="mt-1 flex justify-between"><span className="text-slate-600">Kỳ {payingSchedule.kyThanhToan} · Đến hạn</span><strong>{formatDate(payingSchedule.ngayDenHan)}</strong></div><div className="mt-2 flex justify-between border-t border-jade-200 pt-2"><span className="text-slate-600">Theo lịch</span><strong className="tabular-nums text-jade-700">{formatCurrency(payingSchedule.gocPhaiTra + payingSchedule.laiPhaiTra + (payingSchedule.phiPhat || 0))}</strong></div></div><div className="grid grid-cols-2 gap-4"><Input label="Áp gốc" type="number" min={0} value={paymentForm.soTienApGoc} onChange={(event) => setPaymentForm({ ...paymentForm, soTienApGoc: Number(event.target.value) })} error={paymentErrors.soTienApGoc} /><Input label="Áp lãi" type="number" min={0} value={paymentForm.soTienApLai} onChange={(event) => setPaymentForm({ ...paymentForm, soTienApLai: Number(event.target.value) })} error={paymentErrors.soTienApLai} /><Input label="Phí phạt" type="number" min={0} value={paymentForm.soTienApPhi} onChange={(event) => setPaymentForm({ ...paymentForm, soTienApPhi: Number(event.target.value) })} error={paymentErrors.soTienApPhi} /><Input label="Ngày thanh toán" type="date" value={paymentForm.ngayThanhToan} onChange={(event) => setPaymentForm({ ...paymentForm, ngayThanhToan: event.target.value })} error={paymentErrors.ngayThanhToan} /><Select label="Phương thức" value={paymentForm.phuongThucThanhToan} onChange={(value) => setPaymentForm({ ...paymentForm, phuongThucThanhToan: String(value) })} options={[{ value: 'TIEN_MAT', label: 'Tiền mặt' }, { value: 'CHUYEN_KHOAN', label: 'Chuyển khoản' }, { value: 'THE', label: 'Thẻ' }]} className="col-span-2" /><Input label="Ghi chú" value={paymentForm.ghiChu} onChange={(event) => setPaymentForm({ ...paymentForm, ghiChu: event.target.value })} className="col-span-2" /></div><div className="flex items-center justify-between rounded-md bg-slate-50 px-3 py-3 text-sm"><span className="text-slate-600">Tổng thanh toán</span><strong className="text-lg tabular-nums text-emerald-700">{formatCurrency(paymentForm.soTienApGoc + paymentForm.soTienApLai + paymentForm.soTienApPhi)}</strong></div></div>}
       </Modal>
+
+      {detailOpen && selectedDetail && <div className="fixed inset-0 z-[60] flex justify-end"><button type="button" aria-label="Đóng hồ sơ hợp đồng" onClick={() => setDetailOpen(false)} className="absolute inset-0 bg-ink/55 motion-safe:animate-[backdrop-in_180ms_var(--ease-enter)]" /><aside role="dialog" aria-modal="true" aria-labelledby="contract-detail-title" className="relative flex h-full w-full max-w-[780px] flex-col border-l border-[#dfe6ee] bg-white shadow-menu motion-safe:animate-[drawer-in_300ms_var(--ease-enter)]"><div className="flex shrink-0 items-center justify-between border-b border-[#eef2f7] px-5 py-4 sm:px-6"><div><p className="text-xs font-medium text-jade-700">Contract servicing</p><h2 id="contract-detail-title" className="mt-1 text-base font-semibold text-slate-950">{selectedDetail.soHopDong}</h2></div><button type="button" aria-label="Đóng" onClick={() => setDetailOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"><X size={18} /></button></div><div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6"><div className="rounded-panel bg-ink p-5 text-white"><div className="flex items-start justify-between gap-3"><div><p className="font-mono text-xs text-slate-400">{selectedDetail.maHoSoHienThi || `HS#${selectedDetail.maHoSo}`}</p><p className="mt-1 text-xl font-semibold">{formatCurrency(selectedDetail.tienGoc)}</p><p className="mt-1 text-xs text-slate-400">Tiền gốc · lãi suất {((selectedDetail.laiSuat || 0) * 100).toFixed(2)}%/năm</p></div><StatusBadge status={selectedDetail.trangThai} label={getStatusConfig(selectedDetail.trangThai).label} color={getStatusConfig(selectedDetail.trangThai).color} /></div><div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4"><div><p className="text-xs text-slate-400">Bắt đầu</p><p className="mt-1 text-sm font-medium">{formatDate(selectedDetail.ngayBatDau)}</p></div><div><p className="text-xs text-slate-400">Đáo hạn</p><p className="mt-1 text-sm font-medium">{formatDate(selectedDetail.ngayDaoHan)}</p></div><div><p className="text-xs text-slate-400">Giải ngân</p><p className="mt-1 text-sm font-medium">{selectedDetail.ngayGiaiNgan ? formatDate(selectedDetail.ngayGiaiNgan) : 'Chưa có'}</p></div><div><p className="text-xs text-slate-400">Tổng phải trả</p><p className="mt-1 text-sm font-medium text-jade-300">{selectedDetail.tongPhaiTra ? formatCurrency(selectedDetail.tongPhaiTra) : '—'}</p></div></div></div>{!selectedDetail.ngayGiaiNgan && selectedDetail.trangThai === 'HOAT_DONG' && can(PERM.DISBURSE) && <Button className="mt-4 w-full" onClick={() => { setDisbursementError(''); setDisbursementTarget(selectedDetail); }} leftIcon={<Wallet size={15} />}>Giải ngân hợp đồng</Button>}<section className="mt-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-jade-700">Repayment schedule</p><h3 className="mt-1 text-base font-semibold text-slate-950">Lịch trả nợ <span className="text-sm font-normal text-slate-500">({lichTraNo.length} kỳ)</span></h3></div>{lichTraNo.length > 0 && <ExportButton label="lịch trả nợ" size="sm" onExport={(format) => exportApi.exportLichTraNo(selectedDetail.maHopDong, format)} />}</div>{detailError && <div role="alert" className="mt-3 flex items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-800"><span>{detailError}</span><button type="button" onClick={() => void reloadSchedule()} className="font-semibold underline">Thử lại</button></div>}{detailLoading ? <div className="flex items-center justify-center py-12 text-sm text-slate-500"><RefreshCw size={16} className="mr-2 animate-spin text-jade-600" />Đang tải lịch trả nợ...</div> : lichTraNo.length === 0 ? <div className="mt-3 rounded-lg bg-slate-50 px-4 py-10 text-center text-sm text-slate-500">Hợp đồng chưa có lịch trả nợ.</div> : <div className="mt-3 overflow-hidden rounded-lg border border-slate-200"><div className="max-h-[420px] overflow-auto"><table className="min-w-[680px] w-full divide-y divide-slate-200 text-sm"><thead className="sticky top-0 bg-slate-50"><tr><th className="px-3 py-2 text-left text-xs font-semibold text-slate-600">Kỳ</th><th className="px-3 py-2 text-left text-xs font-semibold text-slate-600">Đến hạn</th><th className="px-3 py-2 text-right text-xs font-semibold text-slate-600">Gốc</th><th className="px-3 py-2 text-right text-xs font-semibold text-slate-600">Lãi</th><th className="px-3 py-2 text-right text-xs font-semibold text-slate-600">Tổng</th><th className="px-3 py-2 text-center text-xs font-semibold text-slate-600">Trạng thái</th><th className="px-3 py-2 text-center text-xs font-semibold text-slate-600">Thao tác</th></tr></thead><tbody className="divide-y divide-slate-100 bg-white">{lichTraNo.map((item) => { const status = getPaymentStatusConfig(item.trangThai); return <tr key={item.maLichTraNo} className="hover:bg-slate-50"><td className="px-3 py-2 font-medium tabular-nums">Kỳ {item.kyThanhToan}</td><td className="px-3 py-2">{formatDate(item.ngayDenHan)}</td><td className="px-3 py-2 text-right tabular-nums">{formatCurrency(item.gocPhaiTra)}</td><td className="px-3 py-2 text-right tabular-nums text-amber-700">{formatCurrency(item.laiPhaiTra)}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{formatCurrency(item.gocPhaiTra + item.laiPhaiTra + (item.phiPhat || 0))}</td><td className="px-3 py-2 text-center"><StatusBadge status={item.trangThai} label={status.label} color={status.color} size="sm" /></td><td className="px-3 py-2 text-center">{item.trangThai !== 'DA_THANH_TOAN' && <button type="button" onClick={() => openPayment(item)} className="inline-flex items-center gap-1 rounded-md bg-jade-600 px-2 py-1 text-xs font-semibold text-white hover:bg-jade-700"><CreditCard size={12} />Thanh toán</button>}</td></tr>; })}</tbody></table></div></div>}</section>{lichTraNo.length > 0 && <div className="mt-4 grid grid-cols-3 gap-3 rounded-lg bg-slate-50 p-4 text-sm"><div><p className="text-xs text-slate-500">Tổng gốc</p><p className="mt-1 font-semibold tabular-nums">{formatCurrency(scheduleTotals.principal)}</p></div><div><p className="text-xs text-slate-500">Tổng lãi</p><p className="mt-1 font-semibold tabular-nums text-amber-700">{formatCurrency(scheduleTotals.interest)}</p></div><div><p className="text-xs text-slate-500">Phí phạt</p><p className="mt-1 font-semibold tabular-nums text-red-700">{formatCurrency(scheduleTotals.fees)}</p></div></div>}</div></aside></div>}
     </div>
   );
 };
