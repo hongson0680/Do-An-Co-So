@@ -392,59 +392,67 @@ const HomePage = () => {
           </div>
         </section>
 
-        {/* Operations */}
-        <section id="van-hanh" className="bg-white">
-          <div className="mx-auto grid max-w-[1440px] gap-8 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[0.8fr_1.2fr]">
-            <div>
-              <p className="text-xs font-semibold text-jade-700">Vận hành</p>
-              <h2 className="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-slate-950 sm:text-3xl">Rõ ràng ở mọi quyết định.</h2>
-              <p className="mt-4 max-w-md text-[13px] leading-7 text-slate-600">
-                Từ tín hiệu đầu tiên đến quyết định cuối cùng, mỗi bước được đặt trong đúng ngữ cảnh để đội ngũ làm việc nhanh và chính xác hơn.
-              </p>
+        {/* Operations + CTA share one continuous image background */}
+        <div
+          className="relative overflow-hidden bg-ink bg-cover bg-center"
+          style={{ backgroundImage: "url('/images/anhnentoanha.png')" }}
+        >
+          {/* Operations */}
+          <section id="van-hanh" className="relative">
+            <div className="mx-auto grid max-w-[1440px] gap-8 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[0.8fr_1.2fr]">
+              <div className="self-start rounded-panel bg-ink/90 p-6 shadow-menu sm:p-7">
+                <p className="text-xs font-semibold text-jade-300">Vận hành</p>
+                <h2 className="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-white sm:text-3xl">Rõ ràng ở mọi quyết định.</h2>
+                <p className="mt-4 max-w-md text-[13px] leading-7 text-slate-200">
+                  Từ tín hiệu đầu tiên đến quyết định cuối cùng, mỗi bước được đặt trong đúng ngữ cảnh để đội ngũ làm việc nhanh và chính xác hơn.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="qltd-panel border-white/70 bg-white/95 p-5 shadow-menu sm:row-span-2">
+                  <Bell size={20} className="text-jade-600" />
+                  <h3 className="mt-4 text-[15px] font-semibold text-slate-950">Luôn biết điều cần làm tiếp theo</h3>
+                  <p className="mt-1.5 text-[13px] leading-6 text-slate-500">
+                    Thông báo và hàng chờ đặt đúng nơi cần chú ý, kèm trạng thái cập nhật liên tục.
+                  </p>
+                </div>
+                <div className="qltd-panel border-white/70 bg-white/95 p-5 shadow-menu">
+                  <History size={20} className="text-navy-500" />
+                  <h3 className="mt-4 text-[15px] font-semibold text-slate-950">Truy vết đầy đủ</h3>
+                  <p className="mt-1.5 text-[13px] leading-6 text-slate-500">
+                    Mọi thao tác được ghi nhận trong nhật ký hệ thống, phục vụ kiểm soát và đối soát.
+                  </p>
+                </div>
+                <div className="qltd-panel border-white/70 bg-white/95 p-5 shadow-menu">
+                  <FileCheck2 size={20} className="text-navy-500" />
+                  <h3 className="mt-4 text-[15px] font-semibold text-slate-950">Một nguồn dữ liệu đáng tin cậy</h3>
+                  <p className="mt-1.5 text-[13px] leading-6 text-slate-500">
+                    Các nhóm cùng nhìn thấy tiến trình tín dụng trên cùng một nền tảng.
+                  </p>
+                </div>
+              </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="qltd-panel p-5 sm:row-span-2">
-                <Bell size={20} className="text-jade-600" />
-                <h3 className="mt-4 text-[15px] font-semibold text-slate-950">Luôn biết điều cần làm tiếp theo</h3>
-                <p className="mt-1.5 text-[13px] leading-6 text-slate-500">
-                  Thông báo và hàng chờ đặt đúng nơi cần chú ý, kèm trạng thái cập nhật liên tục.
-                </p>
-              </div>
-              <div className="qltd-panel p-5">
-                <History size={20} className="text-navy-500" />
-                <h3 className="mt-4 text-[15px] font-semibold text-slate-950">Truy vết đầy đủ</h3>
-                <p className="mt-1.5 text-[13px] leading-6 text-slate-500">
-                  Mọi thao tác được ghi nhận trong nhật ký hệ thống, phục vụ kiểm soát và đối soát.
-                </p>
-              </div>
-              <div className="qltd-panel p-5">
-                <FileCheck2 size={20} className="text-navy-500" />
-                <h3 className="mt-4 text-[15px] font-semibold text-slate-950">Một nguồn dữ liệu đáng tin cậy</h3>
-                <p className="mt-1.5 text-[13px] leading-6 text-slate-500">
-                  Các nhóm cùng nhìn thấy tiến trình tín dụng trên cùng một nền tảng.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
+          </section>
 
-        {/* CTA band */}
-        <section className="border-t border-[#e3eaf2] bg-surface-subtle">
-          <div className="mx-auto flex max-w-[1440px] flex-col items-center gap-5 px-5 py-14 text-center sm:px-8">
-            <Landmark size={28} className="text-jade-600" />
-            <h2 className="text-2xl font-semibold tracking-[-0.02em] text-slate-950">Sẵn sàng cho phiên làm việc hôm nay?</h2>
-            <p className="max-w-lg text-[13px] leading-6 text-slate-500">
-              Mở không gian vận hành và tiếp tục đúng vị trí bạn dừng lại: hàng chờ phê duyệt, hồ sơ cần thẩm định hoặc các kỳ thanh toán tới hạn.
-            </p>
-            <Link
-              to={isAuthenticated ? (firstService?.path || '/dashboard') : '/login'}
-              className="inline-flex h-11 items-center gap-2.5 rounded-control bg-ink px-6 text-sm font-semibold text-white transition-colors hover:bg-navy-700"
-            >
-              {isAuthenticated ? 'Mở không gian làm việc' : 'Đăng nhập'}
-              <ArrowRight size={16} />
-            </Link>
-          </div>
-        </section>
+          {/* CTA band */}
+          <section className="relative border-t border-white/30">
+            <div className="relative mx-auto max-w-[1440px] px-5 py-10 text-center sm:px-8 sm:py-14">
+              <div className="mx-auto flex max-w-2xl flex-col items-center gap-5 rounded-panel bg-white/90 px-6 py-8 shadow-menu backdrop-blur-[2px] sm:px-10">
+                <Landmark size={28} className="text-jade-600" />
+                <h2 className="text-2xl font-semibold tracking-[-0.02em] text-slate-950">Sẵn sàng cho phiên làm việc hôm nay?</h2>
+                <p className="max-w-lg text-[13px] leading-6 text-slate-600">
+                  Mở không gian vận hành và tiếp tục đúng vị trí bạn dừng lại: hàng chờ phê duyệt, hồ sơ cần thẩm định hoặc các kỳ thanh toán tới hạn.
+                </p>
+                <Link
+                  to={isAuthenticated ? (firstService?.path || '/dashboard') : '/login'}
+                  className="inline-flex h-11 items-center gap-2.5 rounded-control bg-ink px-6 text-sm font-semibold text-white transition-colors hover:bg-navy-700"
+                >
+                  {isAuthenticated ? 'Mở không gian làm việc' : 'Đăng nhập'}
+                  <ArrowRight size={16} />
+                </Link>
+              </div>
+            </div>
+          </section>
+        </div>
       </main>
 
       <footer className="border-t border-[#e3eaf2] bg-white">

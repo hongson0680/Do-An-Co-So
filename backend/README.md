@@ -63,9 +63,7 @@ Mở: `http://localhost:5071/swagger`
 
 ## Tài khoản mặc định
 
-| Username | Password | Vai trò |
-|----------|----------|---------|
-| admin | Admin@123 | ADMIN |
+Khi seed tạo database mới, mật khẩu ngẫu nhiên một lần được in trong console backend. Hãy lưu an toàn và đổi ngay sau lần đăng nhập đầu tiên. Không ghi lại mật khẩu vào repository. Nếu tài khoản đã tồn tại, seed không đặt lại mật khẩu.
 
 ## Tạo Database
 

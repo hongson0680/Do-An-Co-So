@@ -25,3 +25,14 @@ backend/src/QuanLyTinDung.Api/Properties/launchSettings.json
 # Test results
 coverage/
 *.nupkg
+
+
+# Local configuration and secrets
+backend/src/QuanLyTinDung.Api/appsettings.json
+backend/src/QuanLyTinDung.Api/appsettings.Development.json
+
+# AI coding tools - local configuration
+.agents/
+.claude/
+.impeccable/
+skills-lock.json
