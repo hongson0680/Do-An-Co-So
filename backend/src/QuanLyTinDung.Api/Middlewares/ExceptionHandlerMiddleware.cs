@@ -36,7 +36,9 @@ public class ExceptionHandlerMiddleware
             return "Email này đã được sử dụng cho một tài khoản khác. Vui lòng nhập email khác.";
 
         if (databaseMessage.Contains("UQ_nguoi_dung_ten_dang_nhap", StringComparison.OrdinalIgnoreCase)
-            || databaseMessage.Contains("IX_nguoi_dung_ten_dang_nhap", StringComparison.OrdinalIgnoreCase))
+            || databaseMessage.Contains("UQ_nguoi_dung_tendangnhap", StringComparison.OrdinalIgnoreCase)
+            || databaseMessage.Contains("IX_nguoi_dung_ten_dang_nhap", StringComparison.OrdinalIgnoreCase)
+            || databaseMessage.Contains("IX_nguoi_dung_tendangnhap", StringComparison.OrdinalIgnoreCase))
             return "Tên đăng nhập này đã được sử dụng. Vui lòng chọn tên đăng nhập khác.";
 
         if (databaseMessage.Contains("UQ_khach_hang_email", StringComparison.OrdinalIgnoreCase))
