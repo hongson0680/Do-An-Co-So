@@ -30,6 +30,24 @@ public class ExceptionHandlerMiddleware
         }
     }
 
+    private static string GetDatabaseUserMessage(string databaseMessage)
+    {
+        if (databaseMessage.Contains("UQ_nguoi_dung_email", StringComparison.OrdinalIgnoreCase))
+            return "Email này đã được sử dụng cho một tài khoản khác. Vui lòng nhập email khác.";
+
+        if (databaseMessage.Contains("UQ_nguoi_dung_ten_dang_nhap", StringComparison.OrdinalIgnoreCase)
+            || databaseMessage.Contains("IX_nguoi_dung_ten_dang_nhap", StringComparison.OrdinalIgnoreCase))
+            return "Tên đăng nhập này đã được sử dụng. Vui lòng chọn tên đăng nhập khác.";
+
+        if (databaseMessage.Contains("UQ_khach_hang_email", StringComparison.OrdinalIgnoreCase))
+            return "Email này đã được sử dụng cho một khách hàng khác. Vui lòng nhập email khác.";
+
+        if (databaseMessage.Contains("UQ_khach_hang_giayto", StringComparison.OrdinalIgnoreCase))
+            return "Số giấy tờ này đã được sử dụng cho một khách hàng khác. Vui lòng kiểm tra lại.";
+
+        return "Không thể lưu dữ liệu. Vui lòng kiểm tra thông tin và thử lại.";
+    }
+
     private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
         context.Response.ContentType = "application/json";
@@ -66,10 +84,10 @@ public class ExceptionHandlerMiddleware
                 break;
 
             case DbUpdateException dbEx:
-                // Lỗi database - trả message chi tiết để client biết
+                // Không trả chi tiết SQL/constraint cho người dùng; chỉ ghi vào log server.
                 context.Response.StatusCode = (int)HttpStatusCode.BadRequest;
                 var innerMsg = dbEx.InnerException?.Message ?? dbEx.Message;
-                response.Message = "Lỗi cơ sở dữ liệu: " + innerMsg;
+                response.Message = GetDatabaseUserMessage(innerMsg);
                 response.StatusCode = (int)HttpStatusCode.BadRequest;
                 _logger.LogError(dbEx, "Database error: {Message}", innerMsg);
                 break;

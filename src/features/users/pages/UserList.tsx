@@ -129,7 +129,14 @@ const UserList = () => {
     } catch (err: unknown) {
       const error = err as { response?: { data?: { message?: string } } };
       console.error('Save error:', err);
-      setError(error.response?.data?.message || 'Lưu thất bại');
+      const serverMessage = error.response?.data?.message || '';
+      setError(
+        /UQ_nguoi_dung_email|duplicate key.*email|email.*(đã tồn tại|already exists)|trùng.*email/i.test(serverMessage)
+          ? 'Email này đã được sử dụng cho một tài khoản khác. Vui lòng nhập email khác.'
+          : /UQ_nguoi_dung_ten_dang_nhap|IX_nguoi_dung_ten_dang_nhap|duplicate key.*(ten_dang_nhap|tên đăng nhập)/i.test(serverMessage)
+            ? 'Tên đăng nhập này đã được sử dụng. Vui lòng chọn tên đăng nhập khác.'
+            : serverMessage || 'Không thể lưu tài khoản. Vui lòng kiểm tra thông tin và thử lại.'
+      );
     } finally {
       setSaving(false);
     }
