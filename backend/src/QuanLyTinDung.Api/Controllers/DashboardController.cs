@@ -219,4 +219,65 @@ public class DashboardController : ControllerBase
 
         return Ok(data);
     }
+
+    /// <summary>
+    /// Heatmap rủi ro tín dụng: Chi nhánh × Trạng thái hồ sơ vay
+    /// Dùng để trực quan hóa bằng cột màu trên dashboard.
+    /// </summary>
+    [HttpGet("risk-heatmap")]
+    public async Task<ActionResult<List<RiskHeatmapItem>>> GetRiskHeatmap()
+    {
+        var data = await _context.HoSoVays
+            .Include(h => h.CanBo)
+                .ThenInclude(c => c.ChiNhanh)
+            .Select(h => new
+            {
+                ChiNhanh = h.CanBo!.ChiNhanh != null
+                    ? h.CanBo.ChiNhanh.TenChiNhanh
+                    : "Chưa phân chi nhánh",
+                TrangThai = h.TrangThai,
+                SoTienDeNghi = h.SoTienDeNghi
+            })
+            .GroupBy(x => new { x.ChiNhanh, x.TrangThai })
+            .Select(g => new
+            {
+                ChiNhanh = g.Key.ChiNhanh,
+                TrangThai = g.Key.TrangThai,
+                SoLuong = g.Count(),
+                TongNo = g.Sum(x => x.SoTienDeNghi)
+            })
+            .OrderBy(x => x.ChiNhanh)
+            .ThenByDescending(x => x.SoLuong)
+            .ToListAsync();
+
+        var result = data.Select(item =>
+        {
+            var risk = CalculateRisk(item.SoLuong, item.TongNo, item.TrangThai);
+            return new RiskHeatmapItem(
+                ChiNhanh: item.ChiNhanh,
+                TrangThai: item.TrangThai,
+                SoLuong: item.SoLuong,
+                TongNo: item.TongNo,
+                Level: risk
+            );
+        })
+        .ToList();
+
+        return Ok(result);
+    }
+
+    private static RiskLevel CalculateRisk(int soLuong, decimal tongNo, string trangThai)
+    {
+        var level = RiskLevel.Low;
+        if (tongNo > 50_000_000_000m || soLuong > 100)
+            level = RiskLevel.Critical;
+        else if (tongNo > 10_000_000_000m || soLuong > 50)
+            level = RiskLevel.High;
+        else if (tongNo > 5_000_000_000m || soLuong > 20)
+            level = RiskLevel.Medium;
+        else if (trangThai == "MOI")
+            level = RiskLevel.Low;
+
+        return level;
+    }
 }

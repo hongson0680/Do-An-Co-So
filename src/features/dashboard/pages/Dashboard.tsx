@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays,
-  CheckCircle2, CircleDollarSign, Clock3, FileCheck2, RefreshCw,
+  CheckCircle2, CircleDollarSign, Clock3, FileCheck2, RefreshCw, ShieldAlert,
 } from 'lucide-react';
-import { dashboardApi, HoSoTheoTrangThai, TopKhachHang, DashboardStats, ChartData } from '../../../api/dashboard.api';
+import { dashboardApi, HoSoTheoTrangThai, TopKhachHang, DashboardStats, ChartData, RiskHeatmapItem, RiskLevel } from '../../../api/dashboard.api';
 import { exportApi } from '../../../api/export.api';
 import { formatCurrency } from '../../../utils/formatters';
 import ExportButton from '../../../components/common/ExportButton';
@@ -27,6 +27,7 @@ const Dashboard = () => {
   const [hoSoByStatus, setHoSoByStatus] = useState<HoSoTheoTrangThai[]>([]);
   const [giaiNganTheoThang, setGiaiNganTheoThang] = useState<ChartData[]>([]);
   const [topKhachHang, setTopKhachHang] = useState<TopKhachHang[]>([]);
+  const [riskHeatmap, setRiskHeatmap] = useState<RiskHeatmapItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -34,14 +35,16 @@ const Dashboard = () => {
     setLoading(true);
     setError(false);
     try {
-      const [statsRes, statusRes, monthRes, topRes] = await Promise.all([
+      const [statsRes, statusRes, monthRes, topRes, heatmapRes] = await Promise.all([
         dashboardApi.getStats(), dashboardApi.getHoSoByStatus(),
         dashboardApi.getGiaiNganTheoThang(), dashboardApi.getTopKhachHang(10),
+        dashboardApi.getRiskHeatmap(),
       ]);
       setStats(statsRes.data);
       setHoSoByStatus(statusRes.data);
       setGiaiNganTheoThang(monthRes.data);
       setTopKhachHang(topRes.data);
+      setRiskHeatmap(heatmapRes.data);
     } catch (loadError) {
       console.error('Failed to load dashboard:', loadError);
       setError(true);
@@ -146,7 +149,7 @@ const Dashboard = () => {
         </article>
       </section>
 
-      <section className="grid gap-5 xl:grid-cols-[1.35fr_0.85fr]">
+      <section className="grid gap-5 xl:grid-cols-[1.35fr_0.85fr_0.85fr]">
         <article className="qltd-panel p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -189,6 +192,65 @@ const Dashboard = () => {
               </div>
             </div>
           )}
+        </article>
+
+        {/* Risk Heatmap */}
+        <article className="qltd-panel overflow-hidden border border-navy-100 bg-navy-50/30">
+          <div className="flex items-start justify-between gap-4 border-b border-navy-100 bg-slate-50/60 px-6 py-4">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight text-slate-950 flex items-center gap-2">
+                <ShieldAlert size={18} className="text-navy-600" /> Bản đồ rủi ro tín dụng
+              </h2>
+              <p className="mt-1 text-[13px] text-slate-500">Chi nhánh × Trạng thái hồ sơ vay</p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-[500px] w-full text-[13px]">
+              <thead>
+                <tr className="border-y border-navy-100 bg-navy-50/50 text-xs font-semibold text-navy-700">
+                  <th className="px-4 py-3 text-left">Chi nhánh</th>
+                  <th className="px-4 py-3 text-left">Trạng thái</th>
+                  <th className="px-4 py-3 text-right">Số lượng</th>
+                  <th className="px-4 py-3 text-right">Tổng nợ</th>
+                  <th className="px-4 py-3 text-center">Rủi ro</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-navy-100">
+                {riskHeatmap.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-4 text-center text-slate-500">
+                      Chưa có dữ liệu rủi ro
+                    </td>
+                  </tr>
+                ) : (
+                  riskHeatmap.map((item, idx) => {
+                    const riskColors: Record<RiskLevel, string> = {
+                      Low: 'bg-emerald-100 text-emerald-700',
+                      Medium: 'bg-amber-100 text-amber-700',
+                      High: 'bg-amber-200 text-amber-800',
+                      Critical: 'bg-rose-100 text-rose-700',
+                    };
+                    const riskLabels: Record<RiskLevel, string> = {
+                      Low: 'Thấp', Medium: 'Trung bình', High: 'Cao', Critical: 'Rất cao',
+                    };
+                    return (
+                      <tr key={`${item.chiNhanh}-${item.trangThai}-${idx}`} className="group transition-colors hover:bg-slate-50/50">
+                        <td className="px-4 py-3 font-medium text-slate-900">{item.chiNhanh}</td>
+                        <td className="px-4 py-3 text-slate-600">{item.trangThai}</td>
+                        <td className="px-4 py-3 text-right tabular-nums text-slate-950">{item.soLuong}</td>
+                        <td className="px-4 py-3 text-right font-mono text-slate-950">{item.tongNo.toLocaleString('vi-VN')}</td>
+                        <td className="px-4 py-3 text-center">
+                          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${riskColors[item.level]}`}>
+                            {riskLabels[item.level]}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </article>
 
         <article className="qltd-panel p-6">

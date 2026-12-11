@@ -32,6 +32,16 @@ export interface TopKhachHang {
   soHopDong: number;
 }
 
+export type RiskLevel = 'Low' | 'Medium' | 'High' | 'Critical';
+
+export interface RiskHeatmapItem {
+  chiNhanh: string;
+  trangThai: string;
+  soLuong: number;
+  tongNo: number;
+  level: RiskLevel;
+}
+
 export const dashboardApi = {
   getStats: () =>
     apiClient.get<DashboardStats>('/dashboard'),
@@ -44,4 +54,7 @@ export const dashboardApi = {
 
   getTopKhachHang: (top = 10) =>
     apiClient.get<TopKhachHang[]>('/dashboard/top-khach-hang', { params: { top } }),
+
+  getRiskHeatmap: () =>
+    apiClient.get<RiskHeatmapItem[]>('/dashboard/risk-heatmap'),
 };

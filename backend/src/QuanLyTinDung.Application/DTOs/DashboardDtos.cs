@@ -14,6 +14,22 @@ public class DashboardDto
     public decimal TiLeQuaHan { get; set; }
 }
 
+public record RiskHeatmapItem(
+    string ChiNhanh,
+    string TrangThai,
+    int SoLuong,
+    decimal TongNo,
+    RiskLevel Level
+);
+
+public enum RiskLevel
+{
+    Low = 0,
+    Medium = 1,
+    High = 2,
+    Critical = 3
+}
+
 public class ChartDataDto
 {
     public string Label { get; set; } = string.Empty;
