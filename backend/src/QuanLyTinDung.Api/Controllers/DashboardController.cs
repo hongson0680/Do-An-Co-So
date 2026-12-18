@@ -4,9 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using QuanLyTinDung.Application.DTOs;
 using QuanLyTinDung.Infrastructure.Data;
 using QuanLyTinDung.Api.Helpers;
-using QuanLyTinDung.Api.Authorization;
-using QuanLyTinDung.Application.Services;
-using QuanLyTinDung.Domain.Entities;
 
 namespace QuanLyTinDung.Api.Controllers;
 
@@ -16,14 +13,10 @@ namespace QuanLyTinDung.Api.Controllers;
 public class DashboardController : ControllerBase
 {
     private readonly AppDbContext _context;
-    private readonly IPortfolioStressTestingService _stressTesting;
-    private readonly ICreditPolicyLabService _policyLab;
 
-    public DashboardController(AppDbContext context, IPortfolioStressTestingService stressTesting, ICreditPolicyLabService policyLab)
+    public DashboardController(AppDbContext context)
     {
         _context = context;
-        _stressTesting = stressTesting;
-        _policyLab = policyLab;
     }
 
     /// <summary>
@@ -232,7 +225,6 @@ public class DashboardController : ControllerBase
     /// Dùng để trực quan hóa bằng cột màu trên dashboard.
     /// </summary>
     [HttpGet("risk-heatmap")]
-    [Authorize(Roles = Roles.PortfolioAnalysts)]
     public async Task<ActionResult<List<RiskHeatmapItem>>> GetRiskHeatmap()
     {
         var data = await _context.HoSoVays
@@ -272,112 +264,6 @@ public class DashboardController : ControllerBase
         .ToList();
 
         return Ok(result);
-    }
-
-    /// <summary>
-    /// Phân tích độ nhạy danh mục theo kịch bản giả định; chỉ đọc, không ghi nghiệp vụ.
-    /// </summary>
-    [HttpPost("portfolio-stress-test")]
-    [Authorize(Roles = Roles.PortfolioAnalysts)]
-    public async Task<ActionResult<PortfolioStressResult>> RunPortfolioStressTest([FromBody] PortfolioStressRequest request, CancellationToken cancellationToken)
-    {
-        if (request.MucDoPhanTram <= 0 || request.MucDoPhanTram > 80)
-            return BadRequest(new { message = "Mức độ mô phỏng phải lớn hơn 0% và không vượt quá 80%." });
-
-        try
-        {
-            var branchUserIds = await GetBranchUserIdsAsync();
-            IQueryable<HoSoVay> query = _context.HoSoVays
-                .AsNoTracking()
-                .Where(h => h.HopDongVay != null)
-                .Include(h => h.KhachHang)
-                .Include(h => h.CanBo).ThenInclude(c => c!.ChiNhanh)
-                .Include(h => h.SanPhamVay)
-                .Include(h => h.ThamDinhTinDung)
-                .Include(h => h.HopDongVay);
-
-            if (branchUserIds != null)
-                query = query.Where(h => branchUserIds.Contains(h.MaCanBo));
-
-            var loans = await query.ToListAsync(cancellationToken);
-            var loanIds = loans.Select(h => h.MaHoSo).ToArray();
-            var collateralValues = await _context.TaiSanDamBaos
-                .AsNoTracking()
-                .Where(t => loanIds.Contains(t.MaHoSo))
-                .GroupBy(t => t.MaHoSo)
-                .Select(g => new { MaHoSo = g.Key, GiaTri = g.Sum(t => t.GiaTriUocTinh) })
-                .ToDictionaryAsync(x => x.MaHoSo, x => x.GiaTri, cancellationToken);
-
-            var inputs = loans.Select(h => new PortfolioStressInput
-            {
-                MaHoSo = h.MaHoSo,
-                MaHoSoHienThi = h.MaHoSoHienThi,
-                TenKhachHang = h.KhachHang?.HoTen ?? "",
-                ChiNhanh = h.CanBo?.ChiNhanh?.TenChiNhanh ?? "Chưa phân chi nhánh",
-                SoTien = h.HopDongVay?.TienGoc ?? h.SoTienDeNghi,
-                KyHanThang = h.HopDongVay == null
-                    ? h.KyHanThang
-                    : Math.Max(1, (h.HopDongVay.NgayDaoHan.Year - h.HopDongVay.NgayBatDau.Year) * 12 + h.HopDongVay.NgayDaoHan.Month - h.HopDongVay.NgayBatDau.Month),
-                LaiSuatNam = h.HopDongVay?.LaiSuat ?? h.SanPhamVay?.LaiSuat,
-                ThuNhapThang = h.ThamDinhTinDung?.ThuNhapXacMinh,
-                ChiPhiThang = h.ThamDinhTinDung?.ChiPhiHangThang,
-                GiaTriTaiSan = collateralValues.TryGetValue(h.MaHoSo, out var collateral) ? collateral : null,
-                TrangThai = h.TrangThai
-            }).ToList();
-
-            return Ok(_stressTesting.Analyze(request, inputs));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
-    }
-
-    /// <summary>
-    /// Mô phỏng thay đổi chính sách trên dữ liệu thật, không lưu chính sách hoặc hồ sơ.
-    /// </summary>
-    [HttpPost("credit-policy-lab")]
-    [Authorize(Roles = Roles.PolicyAnalysts)]
-    public async Task<ActionResult<CreditPolicyLabResult>> RunCreditPolicyLab([FromBody] CreditPolicyLabRequest request, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var branchUserIds = await GetBranchUserIdsAsync();
-            IQueryable<HoSoVay> query = _context.HoSoVays
-                .AsNoTracking()
-                .Include(h => h.KhachHang)
-                .Include(h => h.CanBo).ThenInclude(c => c!.ChiNhanh)
-                .Include(h => h.ThamDinhTinDung)
-                .Include(h => h.HopDongVay);
-            if (branchUserIds != null) query = query.Where(h => branchUserIds.Contains(h.MaCanBo));
-
-            var loans = await query.ToListAsync(cancellationToken);
-            var loanIds = loans.Select(h => h.MaHoSo).ToArray();
-            var collateralValues = await _context.TaiSanDamBaos
-                .AsNoTracking()
-                .Where(t => loanIds.Contains(t.MaHoSo))
-                .GroupBy(t => t.MaHoSo)
-                .Select(g => new { MaHoSo = g.Key, GiaTri = g.Sum(t => t.GiaTriUocTinh) })
-                .ToDictionaryAsync(x => x.MaHoSo, x => x.GiaTri, cancellationToken);
-
-            var inputs = loans.Select(h => new CreditPolicyLabInput
-            {
-                MaHoSo = h.MaHoSo,
-                MaHoSoHienThi = h.MaHoSoHienThi,
-                TenKhachHang = h.KhachHang?.HoTen ?? "",
-                ChiNhanh = h.CanBo?.ChiNhanh?.TenChiNhanh ?? "Chưa phân chi nhánh",
-                SoTienDeNghi = h.HopDongVay?.TienGoc ?? h.SoTienDeNghi,
-                Dti = h.ThamDinhTinDung?.TyLeNoThuNhap,
-                Ltv = collateralValues.TryGetValue(h.MaHoSo, out var collateral) && collateral > 0 ? (h.HopDongVay?.TienGoc ?? h.SoTienDeNghi) / collateral : null,
-                DiemRuiRo = h.ThamDinhTinDung?.DiemRuiRo,
-                TrangThai = h.TrangThai
-            }).ToList();
-            return Ok(_policyLab.Analyze(request, inputs));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
     }
 
     private static RiskLevel CalculateRisk(int soLuong, decimal tongNo, string trangThai)

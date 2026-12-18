@@ -1,23 +1,92 @@
 import type { ReactNode } from 'react';
 
 type Variant = 'neutral' | 'jade' | 'amber' | 'success' | 'danger' | 'navy' | 'ink';
-interface StatTileProps { label: string; value: ReactNode; hint?: string; icon?: ReactNode; variant?: Variant; animateDelayMs?: number; }
 
-const styles: Record<Variant, { surface: string; icon: string; value: string; label: string }> = {
-  neutral: { surface: 'border-slate-200 bg-white', icon: 'bg-slate-100 text-slate-600', value: 'text-[#123B5D]', label: 'text-slate-600' },
-  jade: { surface: 'border-[#CDE7E5] bg-[#F5FBFB]', icon: 'bg-[#E8F2F2] text-[#0F766E]', value: 'text-[#123B5D]', label: 'text-slate-600' },
-  amber: { surface: 'border-amber-200 bg-amber-50/60', icon: 'bg-amber-100 text-amber-700', value: 'text-amber-950', label: 'text-amber-900' },
-  success: { surface: 'border-emerald-200 bg-emerald-50/60', icon: 'bg-emerald-100 text-emerald-700', value: 'text-emerald-950', label: 'text-emerald-900' },
-  danger: { surface: 'border-red-200 bg-red-50/60', icon: 'bg-red-100 text-red-700', value: 'text-red-950', label: 'text-red-900' },
-  navy: { surface: 'border-[#D8E4EE] bg-[#F4F8FB]', icon: 'bg-[#E5EFF5] text-[#123B5D]', value: 'text-[#123B5D]', label: 'text-slate-600' },
-  ink: { surface: 'border-[#123B5D] bg-[#123B5D]', icon: 'bg-white/10 text-[#8FD5CE]', value: 'text-white', label: 'text-slate-300' },
+interface StatTileProps {
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  icon?: ReactNode;
+  variant?: Variant;
+  animateDelayMs?: number;
+}
+
+const styles: Record<Variant, { card: string; icon: string; value: string }> = {
+  neutral: {
+    card: 'bg-white',
+    icon: 'bg-slate-100 text-slate-500',
+    value: 'text-slate-950',
+  },
+  jade: {
+    card: 'bg-jade-50/60',
+    icon: 'bg-jade-100 text-jade-700',
+    value: 'text-navy-800',
+  },
+  amber: {
+    card: 'bg-amber-50/60',
+    icon: 'bg-amber-100 text-amber-600',
+    value: 'text-amber-950',
+  },
+  success: {
+    card: 'bg-emerald-50/60',
+    icon: 'bg-emerald-100 text-emerald-600',
+    value: 'text-emerald-950',
+  },
+  danger: {
+    card: 'bg-red-50/60',
+    icon: 'bg-red-100 text-[#b42318]',
+    value: 'text-[#8f1d14]',
+  },
+  navy: {
+    card: 'bg-navy-50/60',
+    icon: 'bg-navy-100 text-navy-700',
+    value: 'text-navy-800',
+  },
+  ink: {
+    card: 'bg-ink',
+    icon: 'bg-white/10 text-jade-400',
+    value: 'text-white',
+  },
 };
 
-export default function StatTile({ label, value, hint, icon, variant = 'neutral', animateDelayMs = 0 }: StatTileProps) {
-  const style = styles[variant];
-  return <div className={`qltd-stat-tile rounded-control border px-4 py-3.5 ${style.surface}`} style={animateDelayMs ? { animationDelay: `${animateDelayMs}ms` } : undefined}>
-    <div className="flex items-center justify-between gap-3"><p className={`qltd-stat-label text-[13px] font-medium ${style.label}`}>{label}</p>{icon && <span className={`qltd-stat-icon flex h-7 w-7 items-center justify-center rounded-control [&_svg]:h-4 [&_svg]:w-4 ${style.icon}`}>{icon}</span>}</div>
-    <p className={`qltd-stat-value mt-2 text-[25px] font-semibold leading-none tracking-[-0.03em] tabular-nums ${style.value}`}>{value}</p>
-    {hint && <p className={`qltd-stat-hint mt-1.5 text-xs ${variant === 'ink' ? 'text-slate-400' : 'text-slate-500'}`}>{hint}</p>}
-  </div>;
+const borderForVariant: Record<Variant, string> = {
+  neutral: 'border-[#e3eaf2]',
+  jade: 'border-jade-200/70',
+  amber: 'border-amber-200/70',
+  success: 'border-emerald-200/70',
+  danger: 'border-red-200/70',
+  navy: 'border-navy-100',
+  ink: 'border-ink',
+};
+
+export default function StatTile({
+  label,
+  value,
+  hint,
+  icon,
+  variant = 'neutral',
+  animateDelayMs = 0,
+}: StatTileProps) {
+  const s = styles[variant];
+  return (
+    <div
+      className={`qltd-panel rounded-panel border p-4 sm:p-5 motion-safe:animate-[page-enter_200ms_var(--ease-enter)] transition-[border-color,box-shadow,transform] duration-200 motion-transition hover:-translate-y-0.5 hover:shadow-panel ${s.card} ${borderForVariant[variant]}`}
+      style={animateDelayMs ? { animationDelay: `${animateDelayMs}ms` } : undefined}
+    >
+      <div className="flex items-center gap-2">
+        {icon && <span className={`${variant === 'ink' ? 'text-jade-400' : 'text-slate-400'} [&_svg]:h-4 [&_svg]:w-4`}>{icon}</span>}
+        <p className={`text-[13px] font-medium ${variant === 'ink' ? 'text-slate-300' : 'text-slate-500'}`}>
+          {label}
+        </p>
+      </div>
+      <p className={`mt-2.5 text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${s.value}`}>
+        {value}
+      </p>
+      {hint && (
+        <p className={`mt-1.5 text-xs ${variant === 'ink' ? 'text-slate-400' : 'text-slate-400'}`}>
+          {hint}
+        </p>
+      )}
+    </div>
+  );
 }

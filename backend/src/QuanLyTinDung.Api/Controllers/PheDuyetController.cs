@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using QuanLyTinDung.Application.DTOs;
 using QuanLyTinDung.Application.Services;
 using QuanLyTinDung.Domain.Entities;
 using QuanLyTinDung.Infrastructure.Data;
@@ -22,17 +21,14 @@ public class PheDuyetController : ControllerBase
     private readonly IAuditLogService _auditLog;
     private readonly INotificationService _notification;
     private readonly IApprovalPolicyService _approvalPolicy;
-    private readonly IApprovalAdvisorService _advisor;
 
     public PheDuyetController(AppDbContext context, IAuditLogService auditLog,
-        INotificationService notification, IApprovalPolicyService approvalPolicy,
-        IApprovalAdvisorService advisor)
+        INotificationService notification, IApprovalPolicyService approvalPolicy)
     {
         _context = context;
         _auditLog = auditLog;
         _notification = notification;
         _approvalPolicy = approvalPolicy;
-        _advisor = advisor;
     }
 
     [HttpGet("ho-so/{hoSoId}")]
@@ -57,114 +53,6 @@ public class PheDuyetController : ControllerBase
             NgayPheDuyet = pd.NgayPheDuyet
         });
     }
-
-    /// <summary>
-    /// Trợ lý quyết định tín dụng: gom các kiểm tra nghiệp vụ của hồ sơ thành
-    /// một khuyến nghị duy nhất để phê duyệt viên ra quyết định nhanh hơn.
-    ///
-    /// Chỉ ĐỌC — không ghi bảng nào. Quyết định thật vẫn được ghi qua
-    /// POST /api/phe-duyet như trước.
-    /// </summary>
-    [HttpGet("tro-ly/{hoSoId}")]
-    [Authorize(Roles = Roles.Approvers)]
-    public async Task<ActionResult<ApprovalAdvisorResult>> GetAdvisor(long hoSoId)
-    {
-        var context = await BuildAdvisorInputAsync(hoSoId);
-        if (context.HoSo == null || context.Input == null)
-            return NotFound(new { message = "Không tìm thấy hồ sơ vay." });
-
-        return Ok(_advisor.Advise(context.Input));
-    }
-
-    [HttpGet("mo-phong/{hoSoId}")]
-    [Authorize(Roles = Roles.Approvers)]
-    public async Task<ActionResult<ApprovalScenarioSnapshot>> GetScenarioSnapshot(long hoSoId)
-    {
-        var context = await BuildAdvisorInputAsync(hoSoId);
-        if (context.HoSo == null || context.Input == null)
-            return NotFound(new { message = "Không tìm thấy hồ sơ vay." });
-
-        var current = _advisor.AdviseScenario(context.Input, ToScenarioRequest(context.Input)).HienTai;
-        return Ok(new ApprovalScenarioSnapshot
-        {
-            MaHoSo = context.HoSo.MaHoSo,
-            MaHoSoHienThi = context.HoSo.MaHoSoHienThi,
-            TenKhachHang = context.HoSo.KhachHang?.HoTen ?? string.Empty,
-            GiaTriHienTai = current.GiaTri,
-            KhuyenNghiHienTai = current.KhuyenNghi
-        });
-    }
-
-    [HttpPost("mo-phong/{hoSoId}")]
-    [Authorize(Roles = Roles.Approvers)]
-    public async Task<ActionResult<ApprovalScenarioComparison>> RunScenario(long hoSoId, [FromBody] ApprovalScenarioRequest request)
-    {
-        var context = await BuildAdvisorInputAsync(hoSoId);
-        if (context.HoSo == null || context.Input == null)
-            return NotFound(new { message = "Không tìm thấy hồ sơ vay." });
-
-        if (request.SoTienDeNghi < 0 || request.KyHanThang <= 0 || request.ThuNhapThang < 0
-            || request.ChiPhiHangThang < 0 || request.GiaTriTaiSanBaoDam < 0 || request.LaiSuatNam < 0)
-        {
-            return BadRequest(new { message = "Thông số mô phỏng không được âm và kỳ hạn phải lớn hơn 0." });
-        }
-
-        // Chỉ tính toán trên memory; không SaveChanges, không audit, không notification.
-        return Ok(_advisor.AdviseScenario(context.Input, request));
-    }
-
-    private async Task<(HoSoVay? HoSo, ApprovalAdvisorInput? Input)> BuildAdvisorInputAsync(long hoSoId)
-    {
-        var hoSo = await _context.HoSoVays
-            .Include(h => h.SanPhamVay)
-            .Include(h => h.KhachHang)
-            .FirstOrDefaultAsync(h => h.MaHoSo == hoSoId);
-        if (hoSo == null) return (null, null);
-
-        var thamDinh = await _context.ThamDinhTinDungs
-            .Where(t => t.MaHoSo == hoSoId)
-            .OrderByDescending(t => t.NgayThamDinh)
-            .FirstOrDefaultAsync();
-        var taiSan = await _context.TaiSanDamBaos
-            .Where(t => t.MaHoSo == hoSoId)
-            .OrderByDescending(t => t.MaTaiSan)
-            .FirstOrDefaultAsync();
-        var sanPham = hoSo.SanPhamVay;
-
-        return (hoSo, new ApprovalAdvisorInput
-        {
-            SoTienDeNghi = hoSo.SoTienDeNghi,
-            KyHanThang = hoSo.KyHanThang,
-            DaThamDinh = thamDinh != null,
-            DiemRuiRo = thamDinh?.DiemRuiRo,
-            TyLeNoThuNhap = thamDinh?.TyLeNoThuNhap,
-            ThuNhapXacMinh = thamDinh?.ThuNhapXacMinh,
-            ChiPhiHangThang = thamDinh?.ChiPhiHangThang,
-            KhuyenNgh = thamDinh?.KhuyenNgh,
-            CoTaiSanBaoDam = taiSan != null,
-            GiaTriTaiSanBaoDam = taiSan?.GiaTriUocTinh,
-            TyLeVayGiaTriTS = taiSan?.TyLeVayGiaTriTS,
-            BaoHiemConHieuLuc = taiSan == null ? null : taiSan.NgayHetHanBaoHiem == null || taiSan.NgayHetHanBaoHiem >= DateTime.Now,
-            YeuCauTaiSanBaoDam = sanPham?.YeuCauTsdb ?? false,
-            HanMucToiDa = sanPham?.HanMucToiDa,
-            KyHanToiThieu = sanPham?.KyHanToiThieu,
-            KyHanToiDa = sanPham?.KyHanToiDa,
-            LaiSuatSanPham = sanPham?.LaiSuat,
-            MucDoRuiRoKhachHang = hoSo.KhachHang?.MucDoRuiRo.ToString(),
-            HanMucPheDuyet = _approvalPolicy.GetLimit(User.CurrentRole()),
-            SoNgayCho = Math.Max(0, (int)(DateTime.Now - hoSo.NgayTao).TotalDays)
-        });
-    }
-
-    private static ApprovalScenarioRequest ToScenarioRequest(ApprovalAdvisorInput input) => new()
-    {
-        SoTienDeNghi = input.SoTienDeNghi,
-        KyHanThang = input.KyHanThang,
-        ThuNhapThang = input.ThuNhapXacMinh ?? 0m,
-        ChiPhiHangThang = input.ChiPhiHangThang ?? 0m,
-        GiaTriTaiSanBaoDam = input.GiaTriTaiSanBaoDam ?? 0m,
-        LaiSuatNam = input.LaiSuatSanPham.HasValue ? input.LaiSuatSanPham.Value * 100m : 0m
-    };
 
     [HttpPost]
     [Authorize(Roles = Roles.Approvers)]

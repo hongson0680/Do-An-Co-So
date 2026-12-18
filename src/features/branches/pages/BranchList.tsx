@@ -121,7 +121,7 @@ const BranchList = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Branch network" subtitle="Quản lý điểm giao dịch, khu vực và đầu mối phụ trách." actions={<Button leftIcon={<Plus size={18} />} onClick={() => { setEditing(null); setModalOpen(true); }}>Thêm chi nhánh</Button>} />
+      <PageHeader title="Chi nhánh" subtitle="Quản lý điểm giao dịch, khu vực và đầu mối phụ trách." actions={<Button leftIcon={<Plus size={18} />} onClick={() => { setEditing(null); setModalOpen(true); }}>Thêm chi nhánh</Button>} />
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatTile label="Tổng chi nhánh" value={branches.length} hint="Mạng lưới hiện có" />
         <StatTile label="Đang hoạt động" value={branches.filter((b) => b.trangThai === 'HOAT_DONG').length} hint="Điểm giao dịch mở" icon={<MapPinned size={15} />} variant="success" />

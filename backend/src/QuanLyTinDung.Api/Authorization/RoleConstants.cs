@@ -36,16 +36,6 @@ public static class Roles
 
     // Danh mục / TSBĐ: tạo & sửa (originators + appraiser)
     public const string CollateralManagers = $"{Admin},{CreditOfficer},{Appraiser}";
-
-    // Phân tích danh mục read-only: không bao gồm CREDIT_OFFICER vì các endpoint
-    // này trả dữ liệu xuyên chi nhánh.
-    public const string PortfolioAnalysts = $"{Admin},{Appraiser},{ApproverL1},{ApproverL2},{ReportViewer}";
-
-    // Kiểm tra tính toàn vẹn hồ sơ: cán bộ tạo nguồn, thẩm định và phê duyệt.
-    public const string IntegrityAnalysts = $"{Admin},{CreditOfficer},{Appraiser},{ApproverL1},{ApproverL2}";
-
-    // Mô phỏng chính sách: chỉ ADMIN/APPROVER_L2/REPORT_VIEWER được dùng.
-    public const string PolicyAnalysts = $"{Admin},{ApproverL2},{ReportViewer}";
 }
 
 /// <summary>
