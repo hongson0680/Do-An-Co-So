@@ -1,7 +1,8 @@
 import axios from 'axios';
 
-// Use environment variable or fallback to localhost for development
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5071/api';
+// Dùng proxy tương đối để frontend luôn gọi qua localhost:3000/api ở môi trường dev.
+// Khi deploy, có thể thay bằng VITE_API_BASE_URL trỏ tới API production.
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,

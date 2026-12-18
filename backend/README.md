@@ -43,7 +43,7 @@ dotnet run
 ```
 
 ### 4. Truy cập Swagger
-Mở: `http://localhost:5071/swagger`
+Mở Swagger API: `http://localhost:5071/swagger` (backend). Giao diện frontend chạy riêng tại `http://localhost:3000/`.
 
 ## API Endpoints
 

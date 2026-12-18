@@ -139,7 +139,7 @@ const NotificationBell = () => {
     <div
       ref={menuRef}
       style={{ position: 'fixed', top: menuRect.top, left: menuRect.left, width: menuRect.width, zIndex: 9999 }}
-      className="flex max-h-[min(600px,calc(100vh-90px))] flex-col overflow-hidden rounded-md border border-[#dfe6ee] bg-white shadow-menu motion-safe:animate-[menu-in_180ms_var(--ease-enter)]"
+      className="notification-popover flex max-h-[min(600px,calc(100vh-90px))] flex-col overflow-hidden rounded-md border border-[#dfe6ee] bg-white shadow-menu motion-safe:animate-[menu-in_180ms_var(--ease-enter)]"
     >
       {/* Header */}
       <div className="flex items-center justify-between border-b border-[#eef2f7] px-4 py-3">

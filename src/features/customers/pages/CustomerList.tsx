@@ -225,7 +225,7 @@ const CustomerList = () => {
           </span>
           <div>
             <p className="font-medium">{r.hoTen}</p>
-            <p className="text-xs text-slate-500">CCCD/MST: {r.soGiayTo}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">CCCD/MST: {r.soGiayTo}</p>
           </div>
         </div>
       ),
@@ -319,8 +319,8 @@ const CustomerList = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Khách hàng"
-        subtitle="Hồ sơ định danh và quan hệ tín dụng của khách hàng."
+        title="Customer directory"
+        subtitle="Danh bạ định danh, phân loại và quan hệ tín dụng của khách hàng."
         actions={<><ExportButton label="KH" onExport={(format) => exportApi.exportKhachHang({ format, search: search || undefined, loaiKhachHang: filterLoai || undefined })} />{can(PERM.CREATE_CUSTOMER) && <Button leftIcon={<Plus size={18} />} onClick={() => { setEditingCustomer(null); setFormData({ loaiKhachHang: 'CA_NHAN', hoTen: '', soGiayTo: '' }); setFieldErrors({}); setSaveError(''); setModalOpen(true); }}>Thêm khách hàng</Button>}</>}
       />
 
