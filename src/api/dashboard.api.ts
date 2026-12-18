@@ -42,6 +42,71 @@ export interface RiskHeatmapItem {
   level: RiskLevel;
 }
 
+export type PortfolioStressScenario = 'THU_NHAP_GIAM' | 'TSDB_GIAM' | 'LAI_SUAT_TANG';
+
+export interface PortfolioStressRequest {
+  kichBan: PortfolioStressScenario;
+  mucDoPhanTram: number;
+}
+
+export interface PortfolioStressResult {
+  kichBan: PortfolioStressScenario;
+  tenKichBan: string;
+  mucDoPhanTram: number;
+  tongHoSoPhanTich: number;
+  soHoSoDuDuLieu: number;
+  soHoSoBiAnhHuong: number;
+  tongDuNoPhanTich: number;
+  tongDuNoBiAnhHuong: number;
+  dtiTrungBinhTruoc?: number | null;
+  dtiTrungBinhSau?: number | null;
+  ltvTrungBinhTruoc?: number | null;
+  ltvTrungBinhSau?: number | null;
+  hoSoBiAnhHuong: Array<{
+    maHoSo: number;
+    maHoSoHienThi: string;
+    tenKhachHang: string;
+    chiNhanh: string;
+    soTien: number;
+    chiSo: string;
+    giaTriTruoc: number;
+    giaTriSau: number;
+    mucDo: string;
+    lyDo: string;
+  }>;
+  theoChiNhanh: Array<{ chiNhanh: string; soHoSoBiAnhHuong: number; duNoBiAnhHuong: number }>;
+}
+
+export interface CreditPolicyLabRequest {
+  dtiCanhBao: number;
+  dtiTuChoi: number;
+  ltvCanhBao: number;
+  ltvToiDa: number;
+  hanMucL1: number;
+}
+
+export interface CreditPolicyLabResult {
+  chinhSachHienTai: CreditPolicyLabRequest;
+  chinhSachMoPhong: CreditPolicyLabRequest;
+  tongHoSoPhanTich: number;
+  soHoSoDuDuLieu: number;
+  soHoSoThayDoi: number;
+  soHoSoCaiThien: number;
+  soHoSoXauDi: number;
+  tongDuNoThayDoi: number;
+  hoSoThayDoi: Array<{
+    maHoSo: number;
+    maHoSoHienThi: string;
+    tenKhachHang: string;
+    chiNhanh: string;
+    soTienDeNghi: number;
+    ketQuaHienTai: string;
+    ketQuaMoPhong: string;
+    lyDoThayDoi: string;
+    chiTiet: string;
+  }>;
+}
+
 export const dashboardApi = {
   getStats: () =>
     apiClient.get<DashboardStats>('/dashboard'),
@@ -57,4 +122,10 @@ export const dashboardApi = {
 
   getRiskHeatmap: () =>
     apiClient.get<RiskHeatmapItem[]>('/dashboard/risk-heatmap'),
+
+  runPortfolioStressTest: (data: PortfolioStressRequest) =>
+    apiClient.post<PortfolioStressResult>('/dashboard/portfolio-stress-test', data),
+
+  runCreditPolicyLab: (data: CreditPolicyLabRequest) =>
+    apiClient.post<CreditPolicyLabResult>('/dashboard/credit-policy-lab', data),
 };

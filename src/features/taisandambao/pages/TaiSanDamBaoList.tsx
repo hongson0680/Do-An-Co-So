@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
   AlertTriangle, CalendarClock, ChevronRight, Edit2, FileText, MapPin,
-  Plus, RefreshCw, ShieldCheck, Trash2, X,
+  Plus, RefreshCw, Trash2, X,
 } from 'lucide-react';
 import {
   taiSanDamBaoApi,
@@ -292,10 +292,8 @@ const TaiSanDamBaoList = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Tín dụng · Tài sản"
-        eyebrowIcon={<ShieldCheck size={15} />}
-        title="Tài sản bảo đảm"
-        subtitle="Theo dõi giá trị, tỷ lệ cho vay, pháp lý và bảo hiểm tài sản liên kết với hồ sơ vay."
+        title="Collateral register"
+        subtitle="Theo dõi giá trị, tỷ lệ cho vay, pháp lý và bảo hiểm của tài sản liên kết với hồ sơ."
         actions={can(PERM.CREATE_COLLATERAL) ? <Button leftIcon={<Plus size={18} />} onClick={openCreate}>Thêm TSBĐ</Button> : undefined}
       />
 

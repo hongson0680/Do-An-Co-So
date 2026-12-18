@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus, Search, Eye, Edit2, FileText, User, Package, DollarSign, Briefcase, RefreshCw, Clock3, ShieldCheck, ClipboardCheck, X, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Plus, Search, Eye, Edit2, FileText, User, Package, DollarSign, Briefcase, RefreshCw, ClipboardCheck, X, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { hoSoVayApi, HoSoVay, CreateHoSoVayDTO } from '../../../api/hosovay.api';
 import { sanPhamVayApi } from '../../../api/sanpham.api';
 import { khachHangApi } from '../../../api/khachhang.api';
@@ -14,7 +14,6 @@ import StatusBadge from '../../../components/common/StatusBadge';
 import ExportButton from '../../../components/common/ExportButton';
 import PageHeader from '../../../components/common/PageHeader';
 import SectionCard from '../../../components/common/SectionCard';
-import StatTile from '../../../components/common/StatTile';
 import FilterBar from '../../../components/common/FilterBar';
 import { formatCurrency, formatDate, formatDateTime } from '../../../utils/formatters';
 import { LUC_TRANG_THAI_CHO_PHEP, TRANG_THAI_HO_SO } from '../../../utils/constants';
@@ -233,20 +232,20 @@ const LoanList = () => {
     }
   };
 
-  const attentionCount = loans.filter((loan) => ['MOI', 'DA_NOP', 'DANG_XEM_XET', 'DU_TAI_LIEU', 'DANG_THAM_DINH', 'CHO_PHE_DUYET'].includes(loan.trangThai)).length;
-  const approvedCount = loans.filter((loan) => ['DA_PHE_DUYET', 'DA_LAP_HOP_DONG', 'DA_GIAI_NGAN'].includes(loan.trangThai)).length;
-  const totalRequestedAmount = useMemo(() => loans.reduce((sum, loan) => sum + loan.soTienDeNghi, 0), [loans]);
+  const pipelineStages = [
+    { key: 'MOI', label: 'Mới tiếp nhận', description: 'Hồ sơ vừa tạo hoặc chưa nộp' },
+    { key: 'DA_NOP', label: 'Đã nộp', description: 'Đã chuyển vào luồng xử lý' },
+    { key: 'DANG_XEM_XET', label: 'Đang xem xét', description: 'Đang kiểm tra thông tin và tài liệu' },
+    { key: 'DANG_THAM_DINH', label: 'Đang thẩm định', description: 'Đang đánh giá rủi ro tín dụng' },
+    { key: 'CHO_PHE_DUYET', label: 'Chờ phê duyệt', description: 'Sẵn sàng chuyển sang bước quyết định' },
+  ] as const;
 
-  const statusDistribution = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const loan of loans) {
-      counts[loan.trangThai] = (counts[loan.trangThai] || 0) + 1;
-    }
-    return Object.entries(counts)
-      .map(([status, count]) => ({ status, count, total: loans.length }))
-      .filter((item) => item.count > 0)
-      .sort((a, b) => b.count - a.count);
-  }, [loans]);
+  const pipelineData = useMemo(() => pipelineStages.map((stage) => ({
+    ...stage,
+    loans: loans.filter((loan) => loan.trangThai === stage.key),
+  })), [loans]);
+
+  const totalPipelineValue = useMemo(() => loans.reduce((sum, loan) => sum + loan.soTienDeNghi, 0), [loans]);
 
   const nextActionForStatus = (status: HoSoVay['trangThai']) => {
     const actions: Partial<Record<HoSoVay['trangThai'], { path: string; label: string }>> = {
@@ -332,25 +331,48 @@ const LoanList = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Hồ sơ vay"
-        subtitle="Theo dõi tiến trình, ưu tiên xử lý và quản lý đề nghị vay vốn."
+        title="Luồng xử lý hồ sơ vay"
+        subtitle="Theo dõi từng hồ sơ theo giai đoạn, nhận diện điểm nghẽn và mở nhanh bước xử lý tiếp theo."
         actions={<><ExportButton label="hồ sơ vay" onExport={(format) => exportApi.exportHoSoVay({ format, search: search || undefined, trangThai: (filterStatus as HoSoVay['trangThai']) || undefined })} />{can(PERM.CREATE_LOAN) && <Button leftIcon={<Plus size={18} />} onClick={() => { setError(''); setModalOpen(true); }}>Tạo hồ sơ mới</Button>}</>}
       />
 
-      <section aria-label="Chỉ số hàng đợi" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Tổng hồ sơ" value={pagination.totalCount.toLocaleString('vi-VN')} hint="Theo bộ lọc hiện tại" />
-        <StatTile label="Đang xử lý" value={attentionCount.toLocaleString('vi-VN')} hint="Trong trang hiện tại" icon={<Clock3 size={15} />} variant="amber" />
-        <StatTile label="Đã phê duyệt / giải ngân" value={approvedCount.toLocaleString('vi-VN')} hint="Trong trang hiện tại" icon={<ShieldCheck size={15} />} variant="success" />
-        <StatTile label="Tổng giá trị đề nghị" value={formatCurrency(totalRequestedAmount)} hint="Theo trang hiện tại" icon={<DollarSign size={15} />} variant="jade" />
+      <section aria-label="Các giai đoạn xử lý hồ sơ" className="overflow-hidden rounded-panel border border-slate-200 bg-white">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-slate-200 px-5 py-4 sm:px-6">
+          <div>
+            <h2 className="text-sm font-semibold text-[#123B5D]">Tiến trình danh mục</h2>
+            <p className="mt-1 text-xs text-slate-500">{pagination.totalCount.toLocaleString('vi-VN')} hồ sơ · {formatCurrency(totalPipelineValue)} trong trang hiện tại</p>
+          </div>
+          <span className="text-xs text-slate-500">Chọn giai đoạn để lọc hàng chờ</span>
+        </div>
+        <div className="grid divide-y divide-slate-200 sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-5">
+          {pipelineData.map((stage, index) => {
+            const selected = filterStatus === stage.key;
+            const stageColor = index === 4 ? 'bg-amber-500' : 'bg-[#0F766E]';
+            return <button
+              key={stage.key}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => { setFilterStatus(selected ? '' : stage.key); setPagination((prev) => ({ ...prev, pageNumber: 1 })); }}
+              className={`group min-h-[112px] p-4 text-left transition-colors focus-visible:relative focus-visible:z-10 sm:p-5 ${selected ? 'bg-[#E8F2F2]' : 'bg-white hover:bg-slate-50'}`}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-[13px] font-semibold text-slate-800"><span className={`h-2 w-2 rounded-full ${stageColor}`} />{stage.label}</span>
+                <span className="text-2xl font-semibold tabular-nums text-[#123B5D]">{stage.loans.length}</span>
+              </span>
+              <span className="mt-2 block text-xs leading-5 text-slate-500">{stage.description}</span>
+              <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-[#0F766E]">{selected ? 'Đang lọc giai đoạn' : 'Xem hàng chờ'} <ArrowRight size={12} aria-hidden="true" /></span>
+            </button>;
+          })}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200 bg-slate-50/70 px-5 py-3 text-xs text-slate-600 sm:px-6">
+          <span className="font-semibold text-slate-700">Theo dõi khác:</span>
+          {(['DU_TAI_LIEU', 'DA_PHE_DUYET', 'DA_LAP_HOP_DONG', 'DA_GIAI_NGAN', 'DA_DONG', 'TU_CHOI'] as const).map((status) => {
+            const count = loans.filter((loan) => loan.trangThai === status).length;
+            const label = TRANG_THAI_HO_SO[status]?.label || status;
+            return <button key={status} type="button" onClick={() => { setFilterStatus(filterStatus === status ? '' : status); setPagination((prev) => ({ ...prev, pageNumber: 1 })); }} className={`inline-flex items-center gap-1.5 rounded px-1.5 py-1 transition-colors hover:bg-white ${filterStatus === status ? 'font-semibold text-[#0F766E]' : ''}`} aria-pressed={filterStatus === status}><span className={`h-1.5 w-1.5 rounded-full ${getDotClass(status)}`} />{label}<strong className="tabular-nums text-slate-800">{count}</strong></button>;
+          })}
+        </div>
       </section>
-
-      {statusDistribution.length > 0 && (
-        <section className="qltd-panel overflow-hidden motion-safe:animate-[page-enter_220ms_var(--ease-enter)]" aria-label="Phân bố trạng thái hồ sơ">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 sm:px-6"><div><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-jade-700">Portfolio pulse</p><h2 className="mt-1 text-sm font-semibold text-slate-950">Phân bố trạng thái</h2></div><span className="text-xs text-slate-400">{loans.length} hồ sơ trên trang</span></div>
-          <div className="flex h-2 overflow-hidden bg-slate-100">{statusDistribution.map((item) => <span key={item.status} className={`h-full ${getDotClass(item.status)}`} style={{ width: `${(item.count / item.total) * 100}%` }} title={`${TRANG_THAI_HO_SO[item.status as keyof typeof TRANG_THAI_HO_SO]?.label || item.status}: ${item.count}`} />)}</div>
-          <div className="flex flex-wrap gap-x-5 gap-y-2 px-5 py-3 sm:px-6">{statusDistribution.map((item) => <span key={item.status} className="inline-flex items-center gap-2 text-xs text-slate-600"><span className={`h-2 w-2 rounded-full ${getDotClass(item.status)}`} />{TRANG_THAI_HO_SO[item.status as keyof typeof TRANG_THAI_HO_SO]?.label || item.status}<strong className="font-semibold text-slate-900">{item.count}</strong></span>)}</div>
-        </section>
-      )}
 
       <FilterBar>
         <div className="min-w-0 flex-1"><Input label="Tìm theo mã hồ sơ hoặc khách hàng" placeholder="Ví dụ: HS-2024-001 hoặc Nguyễn Văn A" value={search} onChange={(e) => { setSearch(e.target.value); setPagination((prev) => ({ ...prev, pageNumber: 1 })); }} leftIcon={<Search size={18} />} /></div>

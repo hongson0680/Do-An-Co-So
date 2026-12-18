@@ -13,6 +13,87 @@ export interface ExportParams {
   tenThucThe?: string;
 }
 
+export interface DecisionEvidencePackData {
+  maHoSo: number;
+  maHoSoHienThi: string;
+  tenKhachHang: string;
+  tenSanPham: string;
+  soTienDeNghi: number;
+  kyHanThang: number;
+  mucDich: string;
+  trangThai: string;
+  tenCanBo: string;
+  ngayTao: string;
+  ngayNop?: string | null;
+  ngayCapNhat: string;
+  ngayTaoBaoCao: string;
+  khachHang: {
+    hoTen: string;
+    soGiayTo: string;
+    gioiTinh?: string | null;
+    ngaySinh?: string | null;
+    soDienThoai?: string | null;
+    email?: string | null;
+    diaChi?: string | null;
+    ngheNghiep?: string | null;
+    loaiKhachHang: string;
+    mucDoRuiRo: string;
+  };
+  thamDinh: {
+    daThamDinh: boolean;
+    diemRuiRo?: number | null;
+    tyLeNoThuNhap?: number | null;
+    thuNhapXacMinh?: number | null;
+    chiPhiHangThang?: number | null;
+    khuyenNgh?: string | null;
+    ghiChu?: string | null;
+    tenThamDinhVien?: string | null;
+    ngayThamDinh?: string | null;
+  };
+  taiSanBaoDam: Array<{
+    loaiTaiSan: string;
+    chuSoHuu?: string | null;
+    soGiayChungNhan?: string | null;
+    giaTriUocTinh: number;
+    tyLeVayGiaTriTS: number;
+    giaTriChoVayToiDa: number;
+    tinhTrangPhapLy?: string | null;
+    ngayDinhGia?: string | null;
+    donViDinhGia?: string | null;
+    soHopDongBaoHiem?: string | null;
+    ngayHetHanBaoHiem?: string | null;
+  }>;
+  phieuDuyet: {
+    coQuyetDinh: boolean;
+    quyetDinh?: string | null;
+    soTienDuocDuyet?: number | null;
+    laiSuatDuocDuyet?: number | null;
+    capPheDuyet?: number | null;
+    dieuKienPheDuyet?: string | null;
+    lyDoTuChoi?: string | null;
+    tenPheDuyet?: string | null;
+    ngayPheDuyet?: string | null;
+  };
+  hopDong: {
+    coHopDong: boolean;
+    soHopDong?: string | null;
+    tienGoc: number;
+    laiSuat: number;
+    ngayBatDau?: string | null;
+    ngayDaoHan?: string | null;
+    ngayGiaiNgan?: string | null;
+    tongPhaiTra?: number | null;
+    trangThai?: string | null;
+    soKyTraNo: number;
+    soKyDaThanhToan: number;
+    soKyQuaHan: number;
+    tongDaThanhToan: number;
+  };
+  taiLieu: Array<{ loaiTaiLieu: string; tenTapTin: string; phienBan: number; trangThaiXacMinh: string; tenNguoiUpload?: string | null; ngayTao: string }>;
+  nhatKy: Array<{ ngayTao: string; hanhDong: string; tenThucThe: string; tenNguoiDung?: string | null; giaTriCu?: string | null; giaTriMoi?: string | null }>;
+  troLyQuyetDinh: { coKetQua: boolean; khangKhuyenDinh: string; diemTinDong: number; tomTat: string; soKiemTraDat: number; soKiemTraCanhBao: number; soKiemTraViPham: number };
+}
+
 /**
  * Trigger download file từ blob response
  */
@@ -48,6 +129,19 @@ function extractFilename(disposition: string | null, fallback: string): string {
 }
 
 export const exportApi = {
+  async getDecisionEvidencePack(hoSoId: number) {
+    return apiClient.get<DecisionEvidencePackData>(`/export/ho-so-vay/${hoSoId}/decision-evidence-pack`);
+  },
+
+  async downloadDecisionEvidencePack(hoSoId: number): Promise<void> {
+    const res = await apiClient.get(`/export/ho-so-vay/${hoSoId}/decision-evidence-pack.pdf`, { responseType: 'blob' });
+    const filename = extractFilename(
+      res.headers['content-disposition'] ?? null,
+      `bo-ho-so-quyet-dinh-${hoSoId}.pdf`
+    );
+    downloadFile(res.data, filename);
+  },
+
   async exportKhachHang(params: ExportParams = {}): Promise<void> {
     const res = await apiClient.get('/export/khach-hang', {
       params,
