@@ -3,12 +3,15 @@ import { Link } from 'react-router-dom';
 import {
   AlertCircle, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays,
   CheckCircle2, CircleDollarSign, Clock3, FileCheck2, RefreshCw, ShieldAlert,
+  Activity, AlertTriangle, Gauge,
 } from 'lucide-react';
-import { dashboardApi, HoSoTheoTrangThai, TopKhachHang, DashboardStats, ChartData, RiskHeatmapItem, RiskLevel } from '../../../api/dashboard.api';
+import { dashboardApi, HoSoTheoTrangThai, TopKhachHang, DashboardStats, ChartData, RiskHeatmapItem, RiskLevel, CreditPolicyLabResult } from '../../../api/dashboard.api';
 import { exportApi } from '../../../api/export.api';
 import { formatCurrency } from '../../../utils/formatters';
 import ExportButton from '../../../components/common/ExportButton';
 import { TRANG_THAI_HO_SO } from '../../../utils/constants';
+import { PERM } from '../../../utils/permissions';
+import { usePermission } from '../../../hooks/usePermission';
 
 const statusColor: Record<string, string> = {
   MOI: '#3b82f6', DA_NOP: '#06b6d4', DANG_XEM_XET: '#eab308', DU_TAI_LIEU: '#14b8a6',
@@ -23,11 +26,23 @@ const moneyCompact = (amount: number) => {
 };
 
 const Dashboard = () => {
+  const { can } = usePermission();
+  const canPortfolioStress = can(PERM.VIEW_PORTFOLIO_STRESS);
+  const canPolicyLab = can(PERM.VIEW_CREDIT_POLICY_LAB);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [hoSoByStatus, setHoSoByStatus] = useState<HoSoTheoTrangThai[]>([]);
   const [giaiNganTheoThang, setGiaiNganTheoThang] = useState<ChartData[]>([]);
   const [topKhachHang, setTopKhachHang] = useState<TopKhachHang[]>([]);
   const [riskHeatmap, setRiskHeatmap] = useState<RiskHeatmapItem[]>([]);
+  const [stressScenario, setStressScenario] = useState<'THU_NHAP_GIAM' | 'TSDB_GIAM' | 'LAI_SUAT_TANG'>('THU_NHAP_GIAM');
+  const [stressPercent, setStressPercent] = useState(20);
+  const [stressLoading, setStressLoading] = useState(false);
+  const [stressError, setStressError] = useState('');
+  const [stressResult, setStressResult] = useState<import('../../../api/dashboard.api').PortfolioStressResult | null>(null);
+  const [policyValues, setPolicyValues] = useState({ dtiCanhBao: 45, dtiTuChoi: 65, ltvCanhBao: 80, ltvToiDa: 90, hanMucL1: 700_000_000 });
+  const [policyLoading, setPolicyLoading] = useState(false);
+  const [policyError, setPolicyError] = useState('');
+  const [policyResult, setPolicyResult] = useState<CreditPolicyLabResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -35,25 +50,65 @@ const Dashboard = () => {
     setLoading(true);
     setError(false);
     try {
-      const [statsRes, statusRes, monthRes, topRes, heatmapRes] = await Promise.all([
+      const [statsRes, statusRes, monthRes, topRes] = await Promise.all([
         dashboardApi.getStats(), dashboardApi.getHoSoByStatus(),
         dashboardApi.getGiaiNganTheoThang(), dashboardApi.getTopKhachHang(10),
-        dashboardApi.getRiskHeatmap(),
       ]);
       setStats(statsRes.data);
       setHoSoByStatus(statusRes.data);
       setGiaiNganTheoThang(monthRes.data);
       setTopKhachHang(topRes.data);
-      setRiskHeatmap(heatmapRes.data);
+      if (canPortfolioStress) {
+        const heatmapRes = await dashboardApi.getRiskHeatmap();
+        setRiskHeatmap(heatmapRes.data);
+      } else {
+        setRiskHeatmap([]);
+      }
     } catch (loadError) {
       console.error('Failed to load dashboard:', loadError);
       setError(true);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canPortfolioStress]);
 
   useEffect(() => { void loadAll(); }, [loadAll]);
+
+  const runStressTest = async () => {
+    setStressLoading(true);
+    setStressError('');
+    try {
+      const response = await dashboardApi.runPortfolioStressTest({ kichBan: stressScenario, mucDoPhanTram: stressPercent });
+      setStressResult(response.data);
+    } catch (err: unknown) {
+      const responseError = err as { response?: { data?: { message?: string } }; message?: string };
+      setStressError(responseError.response?.data?.message || responseError.message || 'Không thể chạy stress test.');
+      setStressResult(null);
+    } finally {
+      setStressLoading(false);
+    }
+  };
+
+  const runPolicyLab = async () => {
+    setPolicyLoading(true);
+    setPolicyError('');
+    try {
+      const response = await dashboardApi.runCreditPolicyLab({
+        dtiCanhBao: policyValues.dtiCanhBao / 100,
+        dtiTuChoi: policyValues.dtiTuChoi / 100,
+        ltvCanhBao: policyValues.ltvCanhBao / 100,
+        ltvToiDa: policyValues.ltvToiDa / 100,
+        hanMucL1: policyValues.hanMucL1,
+      });
+      setPolicyResult(response.data);
+    } catch (err: unknown) {
+      const responseError = err as { response?: { data?: { message?: string } }; message?: string };
+      setPolicyError(responseError.response?.data?.message || responseError.message || 'Không thể chạy mô phỏng chính sách.');
+      setPolicyResult(null);
+    } finally {
+      setPolicyLoading(false);
+    }
+  };
 
   const stageTotal = useMemo(() => hoSoByStatus.reduce((sum, stage) => sum + stage.soLuong, 0), [hoSoByStatus]);
   const maxMonth = Math.max(...giaiNganTheoThang.map((item) => item.value), 1);
@@ -85,13 +140,13 @@ const Dashboard = () => {
 
   return (
     <div className="space-y-6 pb-8">
-      <header className="flex flex-col justify-between gap-5 border-b border-[#e3eaf2] pb-6 sm:flex-row sm:items-end">
-        <div className="motion-safe:animate-[page-enter_240ms_var(--ease-enter)]">
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-slate-950 sm:text-[28px]">Tổng quan danh mục</h1>
-          <p className="mt-1.5 text-[13px] text-slate-500">Bức tranh tín dụng · Cập nhật {new Date().toLocaleDateString('vi-VN')}</p>
+      <header className="flex flex-col justify-between gap-5 border-b border-slate-200 pb-5 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-[#123B5D] sm:text-[30px]">Tổng quan danh mục</h1>
+          <p className="mt-1.5 text-sm text-slate-600">Bức tranh tín dụng · Cập nhật {new Date().toLocaleDateString('vi-VN')}</p>
         </div>
-        <div className="flex items-center gap-3">
-          <Link to="/loans" className="hidden h-10 items-center gap-2 rounded-md border border-[#c3cfd9] bg-white px-4 text-[13px] font-semibold text-slate-700 transition-colors hover:border-jade-400 hover:text-jade-700 sm:inline-flex">
+        <div className="flex items-center gap-2">
+          <Link to="/loans" className="hidden h-10 items-center gap-2 rounded-control border border-slate-300 bg-white px-4 text-[13px] font-semibold text-[#123B5D] transition-colors hover:border-[#0F766E] hover:text-[#0F766E] sm:inline-flex">
             <FileCheck2 size={15} /> Mở hồ sơ vay
           </Link>
           <ExportButton label="Xuất báo cáo" onExport={(format) => exportApi.exportDashboard(format)} />
@@ -195,6 +250,7 @@ const Dashboard = () => {
         </article>
 
         {/* Risk Heatmap */}
+        {canPortfolioStress && (
         <article className="qltd-panel overflow-hidden border border-navy-100 bg-navy-50/30">
           <div className="flex items-start justify-between gap-4 border-b border-navy-100 bg-slate-50/60 px-6 py-4">
             <div>
@@ -252,6 +308,7 @@ const Dashboard = () => {
             </table>
           </div>
         </article>
+        )}
 
         <article className="qltd-panel p-6">
           <div className="flex items-start justify-between gap-4">
@@ -286,6 +343,52 @@ const Dashboard = () => {
           <Link to="/loans" className="mt-5 inline-flex items-center gap-1.5 text-[13px] font-semibold text-jade-700 transition-colors hover:text-jade-800">Xem toàn bộ hồ sơ <ArrowRight size={15} /></Link>
         </article>
       </section>
+
+      {canPortfolioStress && <section className="qltd-panel overflow-hidden border border-navy-100 bg-navy-50/20">
+        <div className="flex flex-col gap-4 border-b border-navy-100 bg-white/70 px-6 py-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="flex items-center gap-2 text-sm font-semibold text-[#0F766E]"><Activity size={15} /> Sức chịu đựng danh mục</p>
+            <h2 className="mt-1.5 text-lg font-semibold tracking-tight text-[#123B5D]">Portfolio Stress Testing</h2>
+            <p className="mt-1 max-w-2xl text-[13px] leading-5 text-slate-500">Mô phỏng độ nhạy trên các hợp đồng đang có dữ liệu đầy đủ. Không thay đổi hồ sơ, hợp đồng, thanh toán hay nhật ký.</p>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-xs font-semibold text-slate-600">Kịch bản<select value={stressScenario} onChange={(event) => { setStressScenario(event.target.value as typeof stressScenario); setStressResult(null); }} className="mt-1 block h-10 min-w-[210px] rounded-control border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 focus:border-jade-500 focus:outline-none focus:ring-2 focus:ring-jade-200"><option value="THU_NHAP_GIAM">Thu nhập giảm</option><option value="TSDB_GIAM">Giá trị TSBĐ giảm</option><option value="LAI_SUAT_TANG">Lãi suất tăng</option></select></label>
+            <label className="text-xs font-semibold text-slate-600">Mức độ (%)<input type="number" min="1" max="80" value={stressPercent} onChange={(event) => { setStressPercent(Number(event.target.value)); setStressResult(null); }} className="mt-1 block h-10 w-24 rounded-control border border-slate-300 bg-white px-3 text-sm font-semibold tabular-nums text-slate-800 focus:border-jade-500 focus:outline-none focus:ring-2 focus:ring-jade-200" /></label>
+            <button type="button" onClick={() => void runStressTest()} disabled={stressLoading} className="inline-flex h-10 items-center gap-2 rounded-control bg-[#0F766E] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#0B625D] disabled:cursor-not-allowed disabled:bg-slate-300"><Gauge size={15} />{stressLoading ? 'Đang phân tích...' : 'Chạy mô phỏng'}</button>
+          </div>
+        </div>
+        {stressError && <div role="alert" className="mx-6 mt-4 rounded-control border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{stressError}</div>}
+        {stressResult && <div className="p-6 motion-safe:animate-[page-enter_220ms_var(--ease-enter)]">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="rounded-control border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">Hồ sơ phân tích</p><p className="mt-1 text-xl font-semibold tabular-nums text-slate-950">{stressResult.tongHoSoPhanTich}</p><p className="mt-1 text-[11px] text-slate-400">Đủ dữ liệu: {stressResult.soHoSoDuDuLieu}</p></div>
+            <div className="rounded-control border border-amber-200 bg-amber-50 p-3"><p className="text-xs text-amber-700">Bị ảnh hưởng</p><p className="mt-1 text-xl font-semibold tabular-nums text-amber-900">{stressResult.soHoSoBiAnhHuong}</p><p className="mt-1 text-[11px] text-amber-700">{stressResult.mucDoPhanTram}% · {stressResult.tenKichBan}</p></div>
+            <div className="rounded-control border border-red-200 bg-red-50 p-3"><p className="text-xs text-red-700">Dư nợ ảnh hưởng</p><p className="mt-1 text-xl font-semibold tabular-nums text-red-900">{moneyCompact(stressResult.tongDuNoBiAnhHuong)}</p><p className="mt-1 text-[11px] text-red-700">Tổng: {moneyCompact(stressResult.tongDuNoPhanTich)}</p></div>
+            <div className="rounded-control border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">DTI bình quân</p><p className="mt-1 text-xl font-semibold tabular-nums text-slate-950">{stressResult.dtiTrungBinhSau == null ? '—' : `${(stressResult.dtiTrungBinhSau * 100).toFixed(1)}%`}</p><p className="mt-1 text-[11px] text-slate-400">Trước: {stressResult.dtiTrungBinhTruoc == null ? '—' : `${(stressResult.dtiTrungBinhTruoc * 100).toFixed(1)}%`}</p></div>
+            <div className="rounded-control border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">LTV bình quân</p><p className="mt-1 text-xl font-semibold tabular-nums text-slate-950">{stressResult.ltvTrungBinhSau == null ? '—' : `${(stressResult.ltvTrungBinhSau * 100).toFixed(1)}%`}</p><p className="mt-1 text-[11px] text-slate-400">Trước: {stressResult.ltvTrungBinhTruoc == null ? '—' : `${(stressResult.ltvTrungBinhTruoc * 100).toFixed(1)}%`}</p></div>
+          </div>
+          <div className="mt-5 grid gap-5 xl:grid-cols-[1.3fr_0.7fr]">
+            <div className="overflow-hidden rounded-panel border border-slate-200 bg-white"><div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3"><div><h3 className="text-sm font-semibold text-slate-950">Hồ sơ cần rà soát</h3><p className="mt-0.5 text-xs text-slate-500">Tối đa 50 hồ sơ có dư nợ lớn nhất trong nhóm bị ảnh hưởng.</p></div><AlertTriangle size={17} className="text-amber-600" /></div><div className="overflow-x-auto"><table className="min-w-[680px] w-full text-xs"><thead><tr className="border-b border-slate-100 bg-slate-50 text-left text-slate-500"><th className="px-4 py-2.5 font-medium">Hồ sơ</th><th className="px-4 py-2.5 font-medium">Chi nhánh</th><th className="px-4 py-2.5 font-medium">Chỉ số</th><th className="px-4 py-2.5 text-right font-medium">Trước → Sau</th><th className="px-4 py-2.5 font-medium">Lý do</th></tr></thead><tbody className="divide-y divide-slate-100">{stressResult.hoSoBiAnhHuong.length === 0 ? <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">Không có hồ sơ vượt ngưỡng trong kịch bản này.</td></tr> : stressResult.hoSoBiAnhHuong.map((loan) => <tr key={loan.maHoSo} className="hover:bg-slate-50"><td className="px-4 py-3"><p className="font-mono font-semibold text-jade-700">{loan.maHoSoHienThi}</p><p className="mt-0.5 text-slate-600">{loan.tenKhachHang}</p></td><td className="px-4 py-3 text-slate-600">{loan.chiNhanh}</td><td className="px-4 py-3 font-semibold text-slate-800">{loan.chiSo}</td><td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700">{(loan.giaTriTruoc * 100).toFixed(1)}% → <strong className="text-red-700">{(loan.giaTriSau * 100).toFixed(1)}%</strong></td><td className="max-w-[240px] px-4 py-3 leading-5 text-slate-500">{loan.lyDo}</td></tr>)}</tbody></table></div></div>
+            <div className="rounded-panel border border-slate-200 bg-white p-4"><h3 className="text-sm font-semibold text-slate-950">Ảnh hưởng theo chi nhánh</h3><p className="mt-1 text-xs text-slate-500">Xếp theo dư nợ bị ảnh hưởng</p><div className="mt-4 space-y-3">{stressResult.theoChiNhanh.length === 0 ? <p className="text-sm text-slate-500">Chưa có chi nhánh bị ảnh hưởng.</p> : stressResult.theoChiNhanh.map((branch) => <div key={branch.chiNhanh}><div className="flex items-center justify-between gap-3 text-xs"><span className="truncate font-medium text-slate-700">{branch.chiNhanh}</span><span className="shrink-0 font-semibold tabular-nums text-slate-950">{moneyCompact(branch.duNoBiAnhHuong)}</span></div><div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-amber-500" style={{ width: `${Math.max((branch.duNoBiAnhHuong / Math.max(stressResult.tongDuNoBiAnhHuong, 1)) * 100, 3)}%` }} /></div><p className="mt-1 text-[11px] text-slate-400">{branch.soHoSoBiAnhHuong} hồ sơ</p></div>)}</div></div>
+          </div>
+          <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500"><ShieldAlert size={15} className="mt-0.5 shrink-0 text-navy-600" />Đây là phân tích độ nhạy dựa trên dữ liệu hệ thống, không phải dự báo xác suất vỡ nợ. Hồ sơ thiếu dữ liệu cần thiết được loại khỏi phép tính, không thay bằng số giả.</p>
+        </div>}
+      </section>}
+
+      {canPolicyLab && <section className="qltd-panel overflow-hidden border border-jade-200 bg-jade-50/20">
+        <div className="flex flex-col gap-4 border-b border-jade-100 bg-white/80 px-6 py-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-jade-700"><Gauge size={14} /> Credit Policy Lab</p>
+            <h2 className="mt-1.5 text-lg font-semibold tracking-tight text-slate-950">Phòng thí nghiệm chính sách tín dụng</h2>
+            <p className="mt-1 max-w-2xl text-[13px] leading-5 text-slate-500">Mô phỏng tác động của ngưỡng DTI, LTV và hạn mức L1 lên danh mục hiện tại. Chính sách thật không bị thay đổi.</p>
+          </div>
+          <button type="button" onClick={() => void runPolicyLab()} disabled={policyLoading} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-control bg-jade-700 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-jade-800 disabled:cursor-not-allowed disabled:bg-slate-300"><Activity size={15} />{policyLoading ? 'Đang mô phỏng...' : 'Chạy mô phỏng chính sách'}</button>
+        </div>
+        <div className="grid gap-5 p-6 xl:grid-cols-[0.85fr_1.15fr]">
+          <div className="rounded-panel border border-slate-200 bg-white p-4"><div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-950">Chính sách mô phỏng</h3><p className="mt-1 text-xs leading-5 text-slate-500">Thay đổi tạm thời để xem tác động, không lưu vào hệ thống.</p></div><ShieldAlert size={17} className="text-jade-700" /></div><div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-1"><label className="text-xs font-semibold text-slate-600">DTI cảnh báo (%)<input type="number" min="1" max="99" value={policyValues.dtiCanhBao} onChange={(event) => { setPolicyValues({ ...policyValues, dtiCanhBao: Number(event.target.value) }); setPolicyResult(null); }} className="mt-1 block h-10 w-full rounded-control border border-slate-300 px-3 text-sm font-semibold tabular-nums focus:border-jade-500 focus:outline-none focus:ring-2 focus:ring-jade-200" /></label><label className="text-xs font-semibold text-slate-600">DTI từ chối (%)<input type="number" min="1" max="100" value={policyValues.dtiTuChoi} onChange={(event) => { setPolicyValues({ ...policyValues, dtiTuChoi: Number(event.target.value) }); setPolicyResult(null); }} className="mt-1 block h-10 w-full rounded-control border border-slate-300 px-3 text-sm font-semibold tabular-nums focus:border-jade-500 focus:outline-none focus:ring-2 focus:ring-jade-200" /></label><label className="text-xs font-semibold text-slate-600">LTV cảnh báo (%)<input type="number" min="1" max="99" value={policyValues.ltvCanhBao} onChange={(event) => { setPolicyValues({ ...policyValues, ltvCanhBao: Number(event.target.value) }); setPolicyResult(null); }} className="mt-1 block h-10 w-full rounded-control border border-slate-300 px-3 text-sm font-semibold tabular-nums focus:border-jade-500 focus:outline-none focus:ring-2 focus:ring-jade-200" /></label><label className="text-xs font-semibold text-slate-600">LTV tối đa (%)<input type="number" min="1" max="100" value={policyValues.ltvToiDa} onChange={(event) => { setPolicyValues({ ...policyValues, ltvToiDa: Number(event.target.value) }); setPolicyResult(null); }} className="mt-1 block h-10 w-full rounded-control border border-slate-300 px-3 text-sm font-semibold tabular-nums focus:border-jade-500 focus:outline-none focus:ring-2 focus:ring-jade-200" /></label><label className="text-xs font-semibold text-slate-600 sm:col-span-2 xl:col-span-1">Hạn mức APPROVER_L1 (đ)<input type="number" min="1" value={policyValues.hanMucL1} onChange={(event) => { setPolicyValues({ ...policyValues, hanMucL1: Number(event.target.value) }); setPolicyResult(null); }} className="mt-1 block h-10 w-full rounded-control border border-slate-300 px-3 text-sm font-semibold tabular-nums focus:border-jade-500 focus:outline-none focus:ring-2 focus:ring-jade-200" /></label></div></div>
+          <div>{policyError && <div role="alert" className="mb-4 rounded-control border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{policyError}</div>}{policyResult ? <div className="space-y-4 motion-safe:animate-[page-enter_220ms_var(--ease-enter)]"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><div className="rounded-control border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">Hồ sơ phân tích</p><p className="mt-1 text-xl font-semibold tabular-nums">{policyResult.tongHoSoPhanTich}</p><p className="mt-1 text-[11px] text-slate-400">Đủ dữ liệu: {policyResult.soHoSoDuDuLieu}</p></div><div className="rounded-control border border-jade-200 bg-jade-50 p-3"><p className="text-xs text-jade-700">Cải thiện</p><p className="mt-1 text-xl font-semibold tabular-nums text-jade-900">{policyResult.soHoSoCaiThien}</p><p className="mt-1 text-[11px] text-jade-700">Hồ sơ có thể được xem xét lại</p></div><div className="rounded-control border border-amber-200 bg-amber-50 p-3"><p className="text-xs text-amber-700">Xấu đi</p><p className="mt-1 text-xl font-semibold tabular-nums text-amber-900">{policyResult.soHoSoXauDi}</p><p className="mt-1 text-[11px] text-amber-700">Cần kiểm tra tác động</p></div><div className="rounded-control border border-navy-200 bg-navy-50 p-3"><p className="text-xs text-navy-700">Dư nợ thay đổi</p><p className="mt-1 text-xl font-semibold tabular-nums text-navy-900">{moneyCompact(policyResult.tongDuNoThayDoi)}</p><p className="mt-1 text-[11px] text-navy-700">{policyResult.soHoSoThayDoi} hồ sơ thay đổi</p></div></div><div className="overflow-hidden rounded-panel border border-slate-200 bg-white"><div className="border-b border-slate-100 px-4 py-3"><h3 className="text-sm font-semibold text-slate-950">Các hồ sơ thay đổi kết quả</h3><p className="mt-1 text-xs text-slate-500">So sánh chính sách hiện tại với chính sách mô phỏng.</p></div><div className="max-h-[340px] overflow-auto"><table className="min-w-[680px] w-full text-xs"><thead className="sticky top-0 bg-slate-50"><tr className="border-b border-slate-100 text-left text-slate-500"><th className="px-4 py-2.5 font-medium">Hồ sơ</th><th className="px-4 py-2.5 font-medium">Hiện tại</th><th className="px-4 py-2.5 font-medium">Mô phỏng</th><th className="px-4 py-2.5 font-medium">Giải thích</th></tr></thead><tbody className="divide-y divide-slate-100">{policyResult.hoSoThayDoi.length === 0 ? <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-500">Không có hồ sơ thay đổi kết quả.</td></tr> : policyResult.hoSoThayDoi.map((loan) => <tr key={loan.maHoSo} className="align-top hover:bg-slate-50"><td className="px-4 py-3"><p className="font-mono font-semibold text-jade-700">{loan.maHoSoHienThi}</p><p className="mt-0.5 text-slate-600">{loan.tenKhachHang}</p><p className="mt-0.5 text-[11px] text-slate-400">{formatCurrency(loan.soTienDeNghi)}</p></td><td className="px-4 py-3 font-semibold text-slate-700">{loan.ketQuaHienTai}</td><td className={`px-4 py-3 font-semibold ${loan.ketQuaMoPhong === 'DUYET' ? 'text-jade-700' : loan.ketQuaMoPhong === 'TU_CHOI' ? 'text-red-700' : 'text-amber-700'}`}>{loan.ketQuaMoPhong}</td><td className="max-w-[260px] px-4 py-3 leading-5 text-slate-500">{loan.lyDoThayDoi}<br/><span className="text-[11px] text-slate-400">{loan.chiTiet}</span></td></tr>)}</tbody></table></div></div></div> : <div className="flex min-h-[280px] items-center justify-center rounded-panel border border-dashed border-slate-300 bg-slate-50 p-6 text-center"><div><Gauge className="mx-auto text-jade-600" size={28}/><p className="mt-3 text-sm font-semibold text-slate-800">Chưa chạy mô phỏng chính sách</p><p className="mt-1 max-w-sm text-xs leading-5 text-slate-500">Điều chỉnh các ngưỡng bên trái rồi chạy mô phỏng để xem hồ sơ nào thay đổi kết quả.</p></div></div>}</div>
+        </div>
+        <p className="border-t border-jade-100 px-6 py-4 text-xs leading-5 text-slate-500"><ShieldAlert size={14} className="mr-1 inline text-jade-700" />Kết quả chỉ là phân tích what-if trên dữ liệu hiện tại. Không cập nhật chính sách thật, không thay đổi quyết định hoặc trạng thái hồ sơ.</p>
+      </section>}
 
       <section className="grid gap-5 xl:grid-cols-[1.35fr_0.85fr]">
         <article className="qltd-panel overflow-hidden">

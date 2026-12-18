@@ -43,7 +43,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           <input
             ref={ref}
             id={inputId}
-            className={`qltd-control block h-10 w-full border bg-white px-3 text-sm text-slate-900 placeholder-slate-400 transition-[border-color,box-shadow,background-color] duration-150 motion-transition focus-visible:border-jade-500 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-jade-500 disabled:cursor-not-allowed disabled:bg-slate-100 ${leftIcon ? 'pl-10' : ''} ${rightIcon ? 'pr-10' : ''} ${error ? 'border-red-600' : 'border-[#c3cfd9]'}`}
+            className={`qltd-control block h-11 w-full border bg-white px-3 text-sm text-slate-900 placeholder-slate-400 transition-[border-color,box-shadow,background-color] duration-150 motion-transition focus-visible:border-jade-500 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-jade-500 disabled:cursor-not-allowed disabled:bg-slate-100 ${leftIcon ? 'pl-10' : ''} ${rightIcon ? 'pr-10' : ''} ${error ? 'border-red-600' : 'border-[#c3cfd9]'}`}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${inputId}-error` : helperText ? `${inputId}-helper` : undefined}
             {...props}

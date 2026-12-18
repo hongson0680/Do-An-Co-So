@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using QuanLyTinDung.Api.Authorization;
 using QuanLyTinDung.Api.Services;
 using QuanLyTinDung.Infrastructure.Data;
+using QuanLyTinDung.Application.DTOs;
 
 namespace QuanLyTinDung.Api.Controllers;
 
@@ -13,11 +15,40 @@ public class ExportController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly IExportService _export;
+    private readonly IEvidencePackService _evidencePack;
 
-    public ExportController(AppDbContext context, IExportService export)
+    public ExportController(AppDbContext context, IExportService export, IEvidencePackService evidencePack)
     {
         _context = context;
         _export = export;
+        _evidencePack = evidencePack;
+    }
+
+    /// <summary>
+    /// Preview bộ hồ sơ chứng minh quyết định. Snapshot này chỉ đọc và không phải chứng từ pháp lý.
+    /// </summary>
+    [HttpGet("ho-so-vay/{hoSoId:long}/decision-evidence-pack")]
+    [Authorize(Roles = Roles.Reporters)]
+    public async Task<ActionResult<DecisionEvidencePack>> GetDecisionEvidencePack(long hoSoId, CancellationToken cancellationToken)
+    {
+        var pack = await _evidencePack.GetAsync(hoSoId, User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value, cancellationToken);
+        return pack == null
+            ? NotFound(new { message = "Không tìm thấy hồ sơ vay." })
+            : Ok(pack);
+    }
+
+    /// <summary>
+    /// Tải bộ hồ sơ chứng minh quyết định dưới dạng PDF.
+    /// </summary>
+    [HttpGet("ho-so-vay/{hoSoId:long}/decision-evidence-pack.pdf")]
+    [Authorize(Roles = Roles.Reporters)]
+    public async Task<IActionResult> DownloadDecisionEvidencePack(long hoSoId, CancellationToken cancellationToken)
+    {
+        var pack = await _evidencePack.GetAsync(hoSoId, User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value, cancellationToken);
+        if (pack == null) return NotFound(new { message = "Không tìm thấy hồ sơ vay." });
+
+        var bytes = DecisionEvidencePackPdf.Create(pack);
+        return ReturnFile(bytes, $"bo-ho-so-quyet-dinh-{pack.MaHoSoHienThi}.pdf", "application/pdf");
     }
 
     /// <summary>

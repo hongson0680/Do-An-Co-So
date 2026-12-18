@@ -27,6 +27,9 @@ public static class AdminUserTool
         var matKhau = GetArg(args, "--password")
                      ?? ReadPasswordInteractive("Nhập mật khẩu cho admin: ");
 
+        if (args.Contains("reset-password", StringComparer.OrdinalIgnoreCase))
+            return await ResetPasswordAsync(tenDangNhap, matKhau, context);
+
         if (string.IsNullOrWhiteSpace(matKhau))
         {
             Console.WriteLine("Mật khẩu rỗng — hủy.");
@@ -76,6 +79,30 @@ public static class AdminUserTool
 
         Console.WriteLine($"Đã tạo tài khoản ADMIN: '{tenDangNhap}' (chi nhánh: {branch.TenChiNhanh}).");
         Console.WriteLine("Mật khẩu KHÔNG được hiển thị ở đây — đây là giá trị bạn vừa nhập.");
+        return 0;
+    }
+
+    private static async Task<int> ResetPasswordAsync(string tenDangNhap, string matKhau, AppDbContext context)
+    {
+        if (string.IsNullOrWhiteSpace(matKhau) || matKhau.Length < 8)
+        {
+            Console.WriteLine("Mật khẩu phải có ít nhất 8 ký tự.");
+            return 1;
+        }
+
+        var user = await context.NguoiDungs.FirstOrDefaultAsync(u => u.TenDangNhap == tenDangNhap);
+        if (user == null)
+        {
+            Console.WriteLine($"Không tìm thấy tài khoản '{tenDangNhap}'.");
+            return 1;
+        }
+
+        user.MatKhauBam = BCrypt.Net.BCrypt.HashPassword(matKhau);
+        user.TrangThai = "HOAT_DONG";
+        user.NgayCapNhat = DateTime.Now;
+        await context.SaveChangesAsync();
+
+        Console.WriteLine($"Đã đặt lại mật khẩu cho tài khoản '{tenDangNhap}'.");
         return 0;
     }
 

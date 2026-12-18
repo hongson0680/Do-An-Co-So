@@ -184,7 +184,7 @@ const UserList = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Người dùng" subtitle="Tài khoản, vai trò và phạm vi chi nhánh." actions={<Button leftIcon={<Plus size={18} />} onClick={() => setModalOpen(true)}>Thêm người dùng</Button>} />
+      <PageHeader title="Access directory" subtitle="Tài khoản, vai trò và phạm vi chi nhánh." actions={<Button leftIcon={<Plus size={18} />} onClick={() => setModalOpen(true)}>Thêm người dùng</Button>} />
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatTile label="Tổng người dùng" value={pagination.totalCount.toLocaleString('vi-VN')} hint="Theo tìm kiếm hiện tại" />
         <StatTile label="Vai trò" value={vaiTros.length} hint="Vai trò đang khả dụng" icon={<ShieldCheck size={15} />} variant="jade" />

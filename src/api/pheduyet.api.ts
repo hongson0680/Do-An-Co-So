@@ -21,9 +21,124 @@ export interface CreatePheDuyetDTO {
   lyDoTuChoi?: string;
 }
 
+/** Trạng thái một kiểm tra nghiệp vụ trong trợ lý quyết định. */
+export type AdvisorCheckStatus = 'PASS' | 'WARN' | 'FAIL';
+
+export interface AdvisorCheck {
+  ma: string;
+  nhan: string;
+  trangThai: AdvisorCheckStatus;
+  chiTiet: string;
+}
+
+/** Khuyến nghị tổng hợp của trợ lý quyết định tín dụng. */
+export type AdvisorVerdict = 'DUYET' | 'XEM_XET' | 'TU_CHOI';
+
+export interface ApprovalAdvisor {
+  khangKhuyenDinh: AdvisorVerdict;
+  diemTinDong: number;
+  soTienDeNghiDuyet: number;
+  laiSuatDeNghi?: number;
+  tomTat: string;
+  kiemTra: AdvisorCheck[];
+}
+
+export interface ApprovalScenarioRequest {
+  soTienDeNghi: number;
+  kyHanThang: number;
+  thuNhapThang: number;
+  chiPhiHangThang: number;
+  giaTriTaiSanBaoDam: number;
+  laiSuatNam: number;
+}
+
+export interface ApprovalScenarioValues extends ApprovalScenarioRequest {
+  khoanTraHangThang: number;
+  tyLeNoThuNhap?: number;
+  tyLeVayGiaTriTS?: number;
+}
+
+export interface ApprovalScenarioResult {
+  giaTri: ApprovalScenarioValues;
+  khuyenNghi: ApprovalAdvisor;
+}
+
+export interface ApprovalScenarioComparison {
+  hienTai: ApprovalScenarioResult;
+  moPhong: ApprovalScenarioResult;
+}
+
+export interface ApprovalScenarioSnapshot {
+  maHoSo: number;
+  maHoSoHienThi: string;
+  tenKhachHang: string;
+  giaTriHienTai: ApprovalScenarioValues;
+  khuyenNghiHienTai: ApprovalAdvisor;
+}
+
+export interface CreditCopilotEvidence {
+  ma: string;
+  tieuDe: string;
+  chiTiet: string;
+  mucDo: string;
+}
+
+export interface CreditCopilotSource {
+  loai: string;
+  moTa: string;
+}
+
+export interface CreditCopilotResult {
+  maHoSoHienThi: string;
+  nguonPhanTich: 'GEMINI_HYBRID' | 'RULE_ENGINE_FALLBACK';
+  aiEnabled: boolean;
+  tomTat: string;
+  ketLuanRule: AdvisorVerdict;
+  diemTinCay: number;
+  canNguoiDungXemXet: boolean;
+  diemTichCuc: CreditCopilotEvidence[];
+  diemCanLuuY: CreditCopilotEvidence[];
+  hanhDongDeXuat: string[];
+  khoangTrongDuLieu: string[];
+  nguonDuLieu: CreditCopilotSource[];
+  kiemTraQuyTac: AdvisorCheck[];
+  moHinhRuiRo: RiskModelPrediction;
+  generatedAt: string;
+}
+
+export interface RiskModelPrediction {
+  available: boolean;
+  modelType: string;
+  modelVersion: string;
+  trainingSamples: number;
+  positiveSamples: number;
+  negativeSamples: number;
+  defaultRiskScore: number;
+  probabilityOfDefault: number;
+  confidence: number;
+  riskBand: string;
+  trainingAccuracy: number;
+  trainingLabelDefinition: string;
+  mainRiskFactors: string[];
+  dataLimitations: string[];
+  message: string;
+}
+
 export const pheDuyetApi = {
   getByHoSo: (hoSoId: number) =>
     apiClient.get<PheDuyet>(`/phe-duyet/ho-so/${hoSoId}`),
+
+  getAdvisor: (hoSoId: number) =>
+    apiClient.get<ApprovalAdvisor>(`/phe-duyet/tro-ly/${hoSoId}`),
+
+  getScenarioSnapshot: (hoSoId: number) =>
+    apiClient.get<ApprovalScenarioSnapshot>(`/phe-duyet/mo-phong/${hoSoId}`),
+
+  getCreditCopilot: (hoSoId: number) =>
+    apiClient.get<CreditCopilotResult>(`/credit-copilot/ho-so/${hoSoId}/analysis`),
+
+  runScenario: (hoSoId: number, data: ApprovalScenarioRequest) =>
+    apiClient.post<ApprovalScenarioComparison>(`/phe-duyet/mo-phong/${hoSoId}`, data),
 
   create: (data: CreatePheDuyetDTO) =>
     apiClient.post<PheDuyet>('/phe-duyet', data),

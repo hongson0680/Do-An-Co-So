@@ -87,8 +87,8 @@ const NotificationList = () => {
     <div className="space-y-5">
       <div className="flex flex-col justify-between gap-5 border-b border-slate-200 pb-6 sm:flex-row sm:items-end motion-safe:animate-[page-enter_200ms_var(--ease-enter)]">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-slate-950 sm:text-[28px]">Thông báo của tôi</h1>
-          <p className="mt-1.5 text-[13px] text-slate-500">Theo dõi cập nhật nghiệp vụ và các hồ sơ cần chú ý.</p>
+          <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-[#123B5D] sm:text-[30px]">Operations inbox</h1>
+          <p className="mt-1.5 text-sm text-slate-600">Theo dõi cập nhật nghiệp vụ và các hồ sơ cần chú ý.</p>
         </div>
         {stats && stats.chuaDoc > 0 && (
           <Button leftIcon={<CheckCheck size={16} />} onClick={handleMarkAllAsRead}>
@@ -100,15 +100,15 @@ const NotificationList = () => {
       {/* Stats */}
       {stats && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-lg border border-[#e3eaf2] bg-white p-5">
+          <div className="notification-stat rounded-lg border border-[#e3eaf2] bg-white p-5">
             <p className="text-xs font-medium text-slate-500">Tổng thông báo</p>
             <p className="mt-2 text-2xl font-semibold tabular-nums text-slate-950">{stats.tongSoThongBao}</p>
           </div>
-          <div className="rounded-lg border border-[#e3eaf2] bg-white p-5">
+          <div className="notification-stat rounded-lg border border-[#e3eaf2] bg-white p-5">
             <p className="text-xs font-medium text-slate-500">Chưa đọc</p>
             <p className="mt-2 text-2xl font-semibold tabular-nums text-[#b42318]">{stats.chuaDoc}</p>
           </div>
-          <div className="rounded-lg border border-[#e3eaf2] bg-white p-5">
+          <div className="notification-stat rounded-lg border border-[#e3eaf2] bg-white p-5">
             <p className="text-xs font-medium text-slate-500">Đã đọc</p>
             <p className="mt-2 text-2xl font-semibold tabular-nums text-emerald-600">
               {stats.tongSoThongBao - stats.chuaDoc}
@@ -118,7 +118,7 @@ const NotificationList = () => {
       )}
 
       {/* Filters */}
-      <div className="border-y border-slate-200 bg-slate-50/70 px-4 py-4 sm:px-5">
+      <div className="notification-filter border-y border-slate-200 bg-slate-50/70 px-4 py-4 sm:px-5">
         <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-slate-500">
           Lọc thông báo
         </div>
@@ -143,7 +143,7 @@ const NotificationList = () => {
       </div>
 
       {/* List */}
-      <div className="overflow-hidden rounded-lg border border-[#e3eaf2] bg-white motion-safe:animate-[page-enter_280ms_140ms_both]">
+      <div className="notification-inbox overflow-hidden rounded-lg border border-[#e3eaf2] bg-white motion-safe:animate-[page-enter_280ms_140ms_both]">
         <div className="flex items-center justify-between border-b border-[#eef2f7] px-5 py-4">
           <div>
             <h2 className="text-[15px] font-semibold text-slate-950">Hộp thư nghiệp vụ</h2>

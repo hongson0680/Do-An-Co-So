@@ -69,7 +69,23 @@ public class AuthController : ControllerBase
             return Unauthorized(new { message = "Tên đăng nhập không tồn tại" });
         }
 
-        if (string.IsNullOrWhiteSpace(user.MatKhauBam) || !BCrypt.Net.BCrypt.Verify(request.MatKhau, user.MatKhauBam))
+        bool passwordMatches;
+        try
+        {
+            passwordMatches = !string.IsNullOrWhiteSpace(user.MatKhauBam)
+                && BCrypt.Net.BCrypt.Verify(request.MatKhau, user.MatKhauBam);
+        }
+        catch (BCrypt.Net.SaltParseException ex)
+        {
+            // Hash hỏng/không phải BCrypt: không trả 500 và không tiết lộ chi tiết hash.
+            _logger.LogError(ex, "Invalid password hash stored for user {Username}", user.TenDangNhap);
+            return StatusCode(StatusCodes.Status500InternalServerError, new
+            {
+                message = "Thông tin đăng nhập của tài khoản đang gặp sự cố. Vui lòng liên hệ quản trị viên để đặt lại mật khẩu."
+            });
+        }
+
+        if (!passwordMatches)
         {
             _loginAttempts.RegisterFailure(lockKey);
             await _auditLog.LogFromHttpAsync(HttpContext,

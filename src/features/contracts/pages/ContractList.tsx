@@ -356,7 +356,7 @@ const ContractList = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Servicing · Danh mục tín dụng" eyebrowIcon={<Wallet size={15} />} title="Hợp đồng vay" subtitle="Theo dõi hiệu lực, giải ngân và lịch trả nợ của danh mục hợp đồng." actions={<><ExportButton label="HĐ" onExport={(format) => exportApi.exportHopDong({ format })} />{can(PERM.CREATE_CONTRACT) && <Button leftIcon={<Plus size={18} />} onClick={openCreate}>Tạo hợp đồng</Button>}</>} />
+      <PageHeader title="Contract register" subtitle="Theo dõi hiệu lực, giải ngân, kỳ hạn và lịch trả nợ của danh mục hợp đồng." actions={<><ExportButton label="HĐ" onExport={(format) => exportApi.exportHopDong({ format })} />{can(PERM.CREATE_CONTRACT) && <Button leftIcon={<Plus size={18} />} onClick={openCreate}>Tạo hợp đồng</Button>}</>} />
 
       <section aria-label="Chỉ số hợp đồng" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Tổng hợp đồng" value={stats.total} hint="Theo bộ lọc hiện tại" icon={<FileText size={15} />} />
