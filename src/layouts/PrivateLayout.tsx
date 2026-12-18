@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import Sidebar from '../components/layout/Sidebar';
 import Header from '../components/layout/Header';
-import ContextStatusBar from '../components/layout/ContextStatusBar';
 
 const PrivateLayout = ({ children }: { children?: React.ReactNode }) => {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -24,12 +24,29 @@ const PrivateLayout = ({ children }: { children?: React.ReactNode }) => {
 
   return (
     <div className="min-h-screen bg-paper text-slate-800">
-      <Header onToggleNavigation={() => setMobileNavOpen((value) => !value)} onHome={() => navigate('/')} />
-      <Sidebar mobileOpen={mobileNavOpen} onNavigate={() => setMobileNavOpen(false)} />
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1600px] px-4 py-6 pb-20 outline-none sm:px-6 lg:px-8 lg:py-7">
-        <div key={location.pathname} className="motion-safe:animate-[page-enter_220ms_var(--ease-enter)]">{children || <Outlet />}</div>
-      </main>
-      <ContextStatusBar />
+      {mobileNavOpen && (
+        <button
+          type="button"
+          aria-label="Đóng menu điều hướng"
+          className="fixed inset-0 z-40 bg-ink/55 motion-safe:animate-[backdrop-in_180ms_var(--ease-enter)] lg:hidden"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      )}
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggle={() => setSidebarCollapsed((value) => !value)}
+        mobileOpen={mobileNavOpen}
+        onNavigate={() => setMobileNavOpen(false)}
+      />
+      <div className={`min-h-screen transition-[padding] duration-300 motion-transition ${sidebarCollapsed ? 'lg:pl-[72px]' : 'lg:pl-[248px]'}`}>
+        <Header
+          onToggleSidebar={() => setMobileNavOpen((value) => !value)}
+          onHome={() => navigate('/')}
+        />
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1440px] px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">
+          <div key={location.pathname} className="motion-safe:animate-[page-enter_220ms_var(--ease-enter)]">{children || <Outlet />}</div>
+        </main>
+      </div>
     </div>
   );
 };

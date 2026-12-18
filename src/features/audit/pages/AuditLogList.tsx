@@ -186,7 +186,7 @@ const AuditLogList = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Audit trail"
+        title="Nhật ký hệ thống"
         subtitle="Dấu vết thao tác phục vụ kiểm soát và tra soát nghiệp vụ."
         actions={<><ExportButton label="log" onExport={(format) => exportApi.exportAuditLog({
           format,

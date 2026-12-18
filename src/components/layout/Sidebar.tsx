@@ -1,35 +1,97 @@
-import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import {
+  Home, Users, FileText, ClipboardCheck, CheckCircle, FileSignature,
+  Receipt, CreditCard, Building2, User, History, Bell, Shield,
+  ChevronLeft, ChevronRight, X,
+} from 'lucide-react';
+import { PERM, type Perm } from '../../utils/permissions';
 import { usePermission } from '../../hooks/usePermission';
-import { navGroups, primaryNav } from './navigation';
 
 interface SidebarProps {
-  collapsed?: boolean;
-  onToggle?: () => void;
+  collapsed: boolean;
+  onToggle: () => void;
   mobileOpen?: boolean;
   onNavigate?: () => void;
 }
 
-export default function Sidebar({ mobileOpen = false, onNavigate = () => {} }: SidebarProps) {
+const menuGroups: { label: string; items: { path: string; label: string; icon: typeof Home; perm: Perm }[] }[] = [
+  { label: 'Tổng quan', items: [
+    { path: '/dashboard', label: 'Tổng quan', icon: Home, perm: PERM.VIEW_DASHBOARD },
+  ] },
+  { label: 'Tín dụng', items: [
+    { path: '/customers', label: 'Khách hàng', icon: Users, perm: PERM.VIEW_CUSTOMERS },
+    { path: '/loans', label: 'Hồ sơ vay', icon: FileText, perm: PERM.VIEW_LOANS },
+    { path: '/tai-san-dam-bao', label: 'Tài sản bảo đảm', icon: Shield, perm: PERM.VIEW_COLLATERAL },
+    { path: '/tai-lieu-vay', label: 'Tài liệu vay', icon: FileText, perm: PERM.VIEW_DOCUMENTS },
+    { path: '/appraisal', label: 'Thẩm định', icon: ClipboardCheck, perm: PERM.VIEW_APPRAISAL },
+    { path: '/approval', label: 'Phê duyệt', icon: CheckCircle, perm: PERM.VIEW_APPROVAL },
+  ] },
+  { label: 'Sau giải ngân', items: [
+    { path: '/contracts', label: 'Hợp đồng', icon: FileSignature, perm: PERM.VIEW_CONTRACTS },
+    { path: '/payments', label: 'Thanh toán', icon: Receipt, perm: PERM.VIEW_PAYMENTS },
+  ] },
+  { label: 'Danh mục & quản trị', items: [
+    { path: '/products', label: 'Sản phẩm vay', icon: CreditCard, perm: PERM.VIEW_PRODUCTS },
+    { path: '/branches', label: 'Chi nhánh', icon: Building2, perm: PERM.VIEW_BRANCHES },
+    { path: '/users', label: 'Người dùng', icon: User, perm: PERM.MANAGE_USERS },
+    { path: '/notifications', label: 'Thông báo', icon: Bell, perm: PERM.VIEW_NOTIFICATIONS },
+    { path: '/audit-log', label: 'Nhật ký hệ thống', icon: History, perm: PERM.VIEW_AUDIT_LOG },
+  ] },
+];
+
+const Sidebar = ({ collapsed, onToggle, mobileOpen = false, onNavigate = () => {} }: SidebarProps) => {
   const location = useLocation();
-  const navigate = useNavigate();
   const { can } = usePermission();
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
-  const visibleGroups = useMemo(() => navGroups.map((group) => ({ ...group, items: group.items.filter((item) => can(item.perm)) })).filter((group) => group.items.length > 0), [can]);
-  const isActive = (path: string) => location.pathname === path || (path !== '/dashboard' && location.pathname.startsWith(`${path}/`));
+  const groups = menuGroups.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => can(item.perm)),
+  })).filter((group) => group.items.length > 0);
 
-  const goTo = (path: string) => { navigate(path); onNavigate(); setOpenGroup(null); };
+  return (
+    <aside className={`fixed inset-y-0 left-0 z-50 flex w-[248px] flex-col border-r border-white/10 bg-ink text-slate-200 transition-[transform,width] duration-300 motion-transition lg:translate-x-0 ${collapsed ? 'lg:w-[72px]' : 'lg:w-[248px]'} ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
+      <div className={`flex h-[68px] shrink-0 items-center border-b border-white/10 ${collapsed ? 'lg:justify-center lg:px-0' : 'justify-between px-4'}`}>
+        <Link to="/" onClick={onNavigate} className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-white">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center bg-jade-600 text-base font-bold tracking-tight text-white">Q</span>
+          <span className={`${collapsed ? 'lg:hidden' : ''}`}>
+            <span className="block text-[14px] font-semibold tracking-tight text-white">QLTD Bank</span>
+            <span className="mt-0.5 block text-[11px] text-slate-400">Quản lý tín dụng</span>
+          </span>
+        </Link>
+        <button type="button" onClick={onNavigate} aria-label="Đóng menu" className="rounded-md p-2 text-slate-400 transition-colors hover:bg-white/10 hover:text-white lg:hidden">
+          <X size={18} />
+        </button>
+      </div>
 
-  // Keep the desktop navigation row unclipped so its absolute dropdowns can render below it.
-  // The row only contains four top-level entries, so horizontal scrolling is unnecessary here.
-  const navContent = <div className="flex min-h-[48px] items-center gap-1 px-4 sm:px-6 lg:px-8">
-    {can(primaryNav.perm) && <button type="button" onClick={() => goTo(primaryNav.path)} className={`relative flex h-10 shrink-0 items-center gap-2 rounded-control px-3 text-[13px] font-semibold transition-colors ${isActive(primaryNav.path) ? 'bg-[#E8F2F2] text-[#0F766E]' : 'text-slate-600 hover:bg-slate-50 hover:text-[#123B5D]'}`} aria-current={isActive(primaryNav.path) ? 'page' : undefined}><primaryNav.icon size={16} aria-hidden="true" />{primaryNav.label}{isActive(primaryNav.path) && <span className="absolute inset-x-3 -bottom-[1px] h-0.5 rounded-full bg-[#0F766E]" />}</button>}
-    {visibleGroups.map((group) => { const active = group.items.some((item) => isActive(item.path)); return <div key={group.label} className="relative shrink-0"><button type="button" onClick={() => setOpenGroup((current) => current === group.label ? null : group.label)} className={`flex h-10 items-center gap-2 rounded-control px-3 text-[13px] font-semibold transition-colors ${active || openGroup === group.label ? 'bg-slate-100 text-[#123B5D]' : 'text-slate-600 hover:bg-slate-50 hover:text-[#123B5D]'}`} aria-expanded={openGroup === group.label}>{group.shortLabel}<ChevronDown size={14} className={`transition-transform duration-150 ${openGroup === group.label ? 'rotate-180' : ''}`} aria-hidden="true" /></button>{openGroup === group.label && <><button type="button" className="fixed inset-0 z-30 cursor-default" aria-label="Đóng menu module" onClick={() => setOpenGroup(null)} /><div className="absolute left-0 top-[44px] z-40 w-[320px] overflow-hidden rounded-panel border border-slate-200 bg-white p-2 shadow-menu motion-safe:animate-[menu-in_160ms_var(--ease-enter)]"><div className="border-b border-slate-100 px-3 pb-2 pt-1"><p className="text-sm font-semibold text-[#123B5D]">{group.label}</p><p className="mt-0.5 text-xs text-slate-500">Chọn không gian nghiệp vụ</p></div><div className="mt-1">{group.items.map((item) => { const Icon = item.icon; return <button key={item.path} type="button" onClick={() => goTo(item.path)} className={`flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-left transition-colors ${isActive(item.path) ? 'bg-[#E8F2F2]' : 'hover:bg-slate-50'}`}><span className={`flex h-8 w-8 items-center justify-center rounded-control ${isActive(item.path) ? 'bg-white text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}><Icon size={16} aria-hidden="true" /></span><span className="min-w-0"><span className={`block text-[13px] font-semibold ${isActive(item.path) ? 'text-[#0F766E]' : 'text-slate-700'}`}>{item.label}</span><span className="block truncate text-[11px] text-slate-500">{item.description}</span></span></button>; })}</div></div></>}</div>; })}
-  </div>;
+      <nav aria-label="Điều hướng chính" className="flex-1 overflow-y-auto px-2 py-4">
+        {groups.map((group, groupIndex) => (
+          <div key={group.label} className={groupIndex ? 'mt-5' : ''}>
+            <p className={`mb-1.5 px-3 text-[11px] font-medium text-slate-500 ${collapsed ? 'lg:hidden' : ''}`}>{group.label}</p>
+            <div className="space-y-0.5">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = location.pathname === item.path || (item.path !== '/dashboard' && location.pathname.startsWith(`${item.path}/`));
+                return (
+                  <Link key={item.path} to={item.path} onClick={onNavigate} aria-current={isActive ? 'page' : undefined} title={collapsed ? item.label : undefined}
+                    className={`group relative flex min-h-10 items-center gap-3 rounded-md px-3 text-[13px] transition-[background-color,color,transform] duration-150 motion-transition hover:translate-x-0.5 ${collapsed ? 'lg:justify-center lg:px-0' : ''} ${isActive ? 'bg-white/[0.07] font-medium text-white' : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-200'}`}>
+                    {isActive && <span className="absolute inset-y-2 left-0 w-[3px] origin-center rounded-r bg-jade-500 motion-safe:animate-[active-indicator-in_220ms_var(--ease-enter)]" />}
+                    <Icon size={17} strokeWidth={1.8} className={`shrink-0 ${isActive ? 'text-jade-400' : 'text-slate-500 group-hover:text-slate-300'}`} aria-hidden="true" />
+                    <span className={collapsed ? 'lg:hidden' : ''}>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
 
-  return <>
-    <nav aria-label="Điều hướng module" className="relative z-50 hidden h-[50px] border-b border-slate-200 bg-white lg:block">{navContent}</nav>
-    {mobileOpen && <aside className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Điều hướng module"><button type="button" className="absolute inset-0 bg-[#0B1F33]/45" aria-label="Đóng điều hướng" onClick={onNavigate} /><div className="relative flex h-full w-[min(88vw,360px)] flex-col bg-white shadow-2xl motion-safe:animate-[drawer-in_220ms_var(--ease-enter)]"><div className="flex h-[68px] items-center justify-between border-b border-slate-200 px-5"><div><p className="text-[15px] font-semibold text-[#123B5D]">Không gian vận hành</p><p className="text-[11px] text-slate-500">QLTD Bank</p></div><button type="button" onClick={onNavigate} className="flex h-10 w-10 items-center justify-center rounded-control text-slate-500 hover:bg-slate-100" aria-label="Đóng điều hướng"><X size={19} /></button></div><div className="overflow-y-auto py-4"><div className="px-4"><button type="button" onClick={() => goTo(primaryNav.path)} className={`flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-sm font-semibold ${isActive(primaryNav.path) ? 'bg-[#E8F2F2] text-[#0F766E]' : 'text-slate-700 hover:bg-slate-50'}`}><primaryNav.icon size={17} aria-hidden="true" />{primaryNav.label}</button></div>{visibleGroups.map((group) => <div key={group.label} className="mt-5 px-4"><p className="mb-2 px-3 text-xs font-semibold text-slate-400">{group.label}</p>{group.items.map((item) => { const Icon = item.icon; return <button key={item.path} type="button" onClick={() => goTo(item.path)} className={`flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-left text-sm ${isActive(item.path) ? 'bg-[#E8F2F2] font-semibold text-[#0F766E]' : 'text-slate-700 hover:bg-slate-50'}`}><Icon size={17} aria-hidden="true" />{item.label}</button>; })}</div>)}</div></div></aside>}
-  </>;
-}
+      <div className="shrink-0 border-t border-white/10 p-2">
+        <button type="button" onClick={onToggle} aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'} className="hidden h-9 w-full items-center justify-center gap-2 rounded-md text-xs text-slate-500 transition-colors hover:bg-white/[0.05] hover:text-white lg:flex">
+          {collapsed ? <ChevronRight size={16} /> : <><ChevronLeft size={16} /><span>Thu gọn</span></>}
+        </button>
+        <div className={`mt-1 px-3 pb-1 text-[10px] text-slate-600 ${collapsed ? 'lg:hidden' : ''}`}>Phiên bản 1.0.0</div>
+      </div>
+    </aside>
+  );
+};
+
+export default Sidebar;

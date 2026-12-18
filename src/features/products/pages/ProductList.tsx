@@ -109,7 +109,7 @@ const ProductList = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Loan products" subtitle="Quản lý lãi suất, hạn mức và điều kiện cấp tín dụng." actions={<Button leftIcon={<Plus size={18} />} onClick={() => { setEditing(null); setModalOpen(true); }}>Thêm sản phẩm</Button>} />
+      <PageHeader title="Sản phẩm vay" subtitle="Quản lý lãi suất, hạn mức và điều kiện cấp tín dụng." actions={<Button leftIcon={<Plus size={18} />} onClick={() => { setEditing(null); setModalOpen(true); }}>Thêm sản phẩm</Button>} />
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile label="Tổng sản phẩm" value={products.length} hint="Danh mục hiện có" />
         <StatTile label="Đang hoạt động" value={products.filter((p) => p.trangThai === 'HOAT_DONG').length} hint="Có thể cấp mới" icon={<ShieldCheck size={15} />} variant="success" />

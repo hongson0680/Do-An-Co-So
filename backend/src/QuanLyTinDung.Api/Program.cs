@@ -21,7 +21,6 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IAuditLogService, AuditLogService>();
 builder.Services.AddSingleton<INotificationService, NotificationService>();
 builder.Services.AddSingleton<QuanLyTinDung.Api.Services.IExportService, QuanLyTinDung.Api.Services.ExportService>();
-builder.Services.AddScoped<QuanLyTinDung.Api.Services.IEvidencePackService, QuanLyTinDung.Api.Services.EvidencePackService>();
 
 // Memory cache - dùng cho lockout đăng nhập (LoginAttemptService)
 builder.Services.AddMemoryCache();
@@ -32,15 +31,6 @@ builder.Services.AddSingleton<ILoanScheduleService, LoanScheduleService>();
 
 // Hạn mức & cấp phê duyệt theo vai - tách khỏi controller để test được
 builder.Services.AddSingleton<IApprovalPolicyService, ApprovalPolicyService>();
-
-// Trợ lý quyết định tín dụng (Smart Approval Assistant) - hàm thuần, không DB
-builder.Services.AddSingleton<IApprovalAdvisorService, ApprovalAdvisorService>();
-builder.Services.AddSingleton<IPortfolioStressTestingService, PortfolioStressTestingService>();
-builder.Services.AddSingleton<ICreditPolicyLabService, CreditPolicyLabService>();
-builder.Services.AddSingleton<IRiskScoringModelService, RiskScoringModelService>();
-builder.Services.AddSingleton<QuanLyTinDung.Api.Services.ICreditExplanationProvider, QuanLyTinDung.Api.Services.GeminiCreditExplanationProvider>();
-builder.Services.AddScoped<QuanLyTinDung.Api.Services.ICreditCopilotService, QuanLyTinDung.Api.Services.CreditCopilotService>();
-builder.Services.AddScoped<QuanLyTinDung.Api.Services.ICreditFileIntegrityService, QuanLyTinDung.Api.Services.CreditFileIntegrityService>();
 
 // Job nền: đánh dấu hợp đồng quá hạn (trước đây không có gì set trạng thái này)
 builder.Services.AddHostedService<QuanLyTinDung.Api.Services.OverdueContractJob>();
@@ -266,11 +256,10 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-// ---- Lệnh CLI: tạo admin hoặc đặt lại mật khẩu tài khoản đã có.
-//   dotnet run -- create-admin --username admin-moi
-//   dotnet run -- reset-password --username admin
-// Chạy SAU seed rồi thoát, không khởi động web host.
-if (args.Contains("create-admin") || args.Contains("reset-password"))
+// ---- Lệnh CLI: tạo tài khoản admin (dùng khi DB mới, chưa có user nào)
+//   dotnet run -- create-admin
+// Chạy SAU seed để có vai_tro + chi_nhanh, rồi thoát, không khởi động web host.
+if (args.Contains("create-admin"))
 {
     using var adminScope = app.Services.CreateScope();
     var adminContext = adminScope.ServiceProvider.GetRequiredService<AppDbContext>();

@@ -16,8 +16,6 @@ import FilterBar from '../../../components/common/FilterBar';
 import { formatDateTime } from '../../../utils/formatters';
 import { PERM } from '../../../utils/permissions';
 import { usePermission } from '../../../hooks/usePermission';
-import { creditFileIntegrityApi, CreditFileIntegrityResult } from '../../../api/credit-file-integrity.api';
-import CreditFileIntegrityPanel from '../components/CreditFileIntegrityPanel';
 
 const TaiLieuVayList = () => {
   const { can } = usePermission();
@@ -29,9 +27,6 @@ const TaiLieuVayList = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [loanError, setLoanError] = useState('');
-  const [integrityResult, setIntegrityResult] = useState<CreditFileIntegrityResult | null>(null);
-  const [integrityLoading, setIntegrityLoading] = useState(false);
-  const [integrityError, setIntegrityError] = useState('');
 
   const [pagination, setPagination] = useState({ pageNumber: 1, pageSize: 50, totalCount: 0 });
   const [filterLoai, setFilterLoai] = useState('');
@@ -84,27 +79,6 @@ const TaiLieuVayList = () => {
     value: l.maHoSo,
     label: `${l.maHoSoHienThi} - ${l.tenKhachHang}`,
   })), [loans]);
-
-  const selectedLoanId = filterHoSo ? Number(filterHoSo) : 0;
-
-  const runIntegrityCheck = async () => {
-    if (!selectedLoanId) {
-      setIntegrityError('Hãy chọn một hồ sơ vay trong bộ lọc trước khi kiểm tra.');
-      setIntegrityResult(null);
-      return;
-    }
-    setIntegrityLoading(true);
-    setIntegrityError('');
-    try {
-      const response = await creditFileIntegrityApi.analyze(selectedLoanId);
-      setIntegrityResult(response.data);
-    } catch (err: any) {
-      setIntegrityResult(null);
-      setIntegrityError(err.response?.data?.message || 'Không thể kiểm tra tính toàn vẹn hồ sơ.');
-    } finally {
-      setIntegrityLoading(false);
-    }
-  };
 
   const openCreate = () => {
     setEditing(null);
@@ -245,7 +219,7 @@ const TaiLieuVayList = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Document workspace" subtitle="Quản lý tài liệu liên kết, phiên bản và trạng thái xác minh." actions={can(PERM.CREATE_DOCUMENT) ? <Button leftIcon={<Plus size={18} />} onClick={openCreate}>Thêm tài liệu</Button> : undefined} />
+      <PageHeader title="Tài liệu vay" subtitle="Quản lý tài liệu liên kết, phiên bản và trạng thái xác minh." actions={can(PERM.CREATE_DOCUMENT) ? <Button leftIcon={<Plus size={18} />} onClick={openCreate}>Thêm tài liệu</Button> : undefined} />
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatTile label="Tổng tài liệu" value={pagination.totalCount.toLocaleString('vi-VN')} hint="Theo bộ lọc hiện tại" />
@@ -282,15 +256,6 @@ const TaiLieuVayList = () => {
           />
         </div>
       </FilterBar>
-
-      {can(PERM.VIEW_DOCUMENT_INTEGRITY) && (
-        <CreditFileIntegrityPanel
-          result={integrityResult}
-          loading={integrityLoading}
-          error={integrityError}
-          onAnalyze={() => void runIntegrityCheck()}
-        />
-      )}
 
       {/* Table */}
       <SectionCard title="Kho tài liệu" description={`${pagination.totalCount.toLocaleString('vi-VN')} tệp theo điều kiện lọc`} meta={<span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500"><span className="h-1.5 w-1.5 rounded-full bg-jade-500" />Tài liệu tín dụng</span>}>

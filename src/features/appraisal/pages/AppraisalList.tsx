@@ -291,8 +291,10 @@ const AppraisalList = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Risk assessment workbench"
-        subtitle="Đánh giá khả năng tài chính, tài sản bảo đảm và CIC trước khi chuyển sang quyết định."
+        eyebrow="Rủi ro tín dụng"
+        eyebrowIcon={<Scale size={15} />}
+        title="Thẩm định tín dụng"
+        subtitle="Đánh giá khả năng tài chính, tài sản bảo đảm và CIC trước khi chuyển phê duyệt."
         actions={
           <span className="inline-flex items-center gap-2 rounded-control border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
             <Clock3 size={15} /> {pendingLoans.length} hồ sơ cần thẩm định

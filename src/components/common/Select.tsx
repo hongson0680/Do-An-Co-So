@@ -115,18 +115,17 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
           maxHeight: SELECT_DROPDOWN_MAX_HEIGHT,
           zIndex: SELECT_Z_INDEX,
         }}
-        className="overflow-auto rounded-md border border-slate-200 bg-white py-1 shadow-menu motion-safe:animate-[menu-in_160ms_var(--ease-enter)] dark:border-[#1f3949] dark:bg-[#12242f]"
+        className="overflow-auto rounded-md border border-slate-200 bg-white py-1 shadow-menu motion-safe:animate-[menu-in_160ms_var(--ease-enter)]"
       >
         {options.map((option) => (
           <button
             key={option.value}
             type="button"
             onClick={() => handleSelect(option)}
-            aria-selected={isSelected(option.value)}
-            className={`flex h-10 w-full items-center justify-between gap-2 px-3 text-left text-sm transition-colors hover:bg-slate-50 dark:hover:bg-[#172d3a] ${isSelected(option.value) ? 'bg-jade-50 font-semibold text-jade-800 dark:bg-[#123B5D] dark:text-white' : 'text-slate-800 dark:text-slate-200'}`}
+            className={`flex h-10 w-full items-center justify-between px-3 text-left text-sm transition-colors hover:bg-slate-50 ${isSelected(option.value) ? 'bg-jade-50 font-medium text-jade-800' : 'text-slate-800'}`}
           >
-            <span className="truncate">{option.label}</span>
-            {isSelected(option.value) && <Check className="h-4 w-4 shrink-0 text-jade-600 dark:text-[#69c9be]" />}
+            <span>{option.label}</span>
+            {isSelected(option.value) && <Check className="w-4 h-4 text-jade-600" />}
           </button>
         ))}
       </div>,
@@ -149,12 +148,12 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
             type="button"
             id={selectId}
             onClick={() => setIsOpen(!isOpen)}
-            className={`qltd-control flex h-10 w-full items-center justify-between border bg-white px-3 text-left text-sm transition-[border-color,box-shadow,background-color] duration-150 motion-transition focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-jade-500 disabled:cursor-not-allowed disabled:bg-slate-100 dark:bg-[#12242f] dark:disabled:bg-[#162b37] ${isOpen ? 'border-jade-500 ring-2 ring-jade-500/15' : ''} ${error ? 'border-red-600' : 'border-[#c3cfd9] dark:border-[#1f3949]'} ${className}`}
+            className={`qltd-control flex h-10 w-full items-center justify-between border bg-white px-3 text-left text-sm transition-[border-color,box-shadow,background-color] duration-150 motion-transition focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-jade-500 disabled:cursor-not-allowed disabled:bg-slate-100 ${isOpen ? 'border-jade-500 ring-2 ring-jade-500/15' : ''} ${error ? 'border-red-600' : 'border-[#c3cfd9]'} ${className}`}
             aria-expanded={isOpen}
             aria-haspopup="listbox"
             aria-invalid={error ? true : undefined}
           >
-            <span className={selectedOption ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400'}>
+            <span className={selectedOption ? 'text-slate-900' : 'text-slate-400'}>
               {selectedOption?.label || placeholder || 'Chọn...'}
             </span>
             <ChevronDown
