@@ -26,7 +26,7 @@ public sealed class CreditCopilotController : ControllerBase
     [HttpGet("ho-so/{hoSoId:long}/analysis")]
     public async Task<ActionResult<CreditCopilotResult>> Analyze(long hoSoId, CancellationToken cancellationToken)
     {
-        var result = await _copilot.AnalyzeAsync(hoSoId, User.CurrentRole() ?? string.Empty, cancellationToken);
+        var result = await _copilot.AnalyzeAsync(User, hoSoId, cancellationToken);
         return result == null
             ? NotFound(new { message = "Không tìm thấy hồ sơ vay." })
             : Ok(result);

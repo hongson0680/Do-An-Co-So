@@ -62,6 +62,30 @@ public class ApprovalAdvisorResult
     public decimal? LaiSuatDeNghi { get; set; }
     public string TomTat { get; set; } = string.Empty;
     public List<ApprovalAdvisorCheck> KiemTra { get; set; } = new();
+
+    /// <summary>
+    /// Lớp kiểm soát trước khi chốt quyết định. Đây là kết quả deterministic
+    /// từ rule engine; không phải quyết định tự động và không gọi Gemini.
+    /// </summary>
+    public DecisionAssuranceResult DecisionAssurance { get; set; } = new();
+}
+
+/// <summary>
+/// Decision Assurance Gate: kiểm tra hồ sơ đã đủ bằng chứng và nhất quán
+/// với các quy tắc phê duyệt hay chưa.
+/// </summary>
+public class DecisionAssuranceResult
+{
+    /// <summary>DAT_KIEM_SOAT | CAN_XEM_XET | KHONG_NHAT_QUAN | CHUA_DU_DU_LIEU.</summary>
+    public string TrangThai { get; set; } = "CHUA_DU_DU_LIEU";
+    public string Nhan { get; set; } = "Chưa đủ dữ liệu";
+    public string MucDo { get; set; } = "HIGH";
+    public bool CoTheChotQuyetDinh { get; set; }
+    public bool CanEscalate { get; set; }
+    public List<string> ViPham { get; set; } = new();
+    public List<string> KhoangTrongBangChung { get; set; } = new();
+    public List<string> CauHoiCanLamRo { get; set; } = new();
+    public string NguonKiemTra { get; set; } = "APPROVAL_ADVISOR_RULE_ENGINE";
 }
 
 /// <summary>Các thông số người dùng được phép thay đổi trong mô phỏng.</summary>

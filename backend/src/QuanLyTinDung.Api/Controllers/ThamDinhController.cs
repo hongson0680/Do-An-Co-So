@@ -6,6 +6,7 @@ using QuanLyTinDung.Application.Services;
 using QuanLyTinDung.Domain.Entities;
 using QuanLyTinDung.Infrastructure.Data;
 using QuanLyTinDung.Api.Extensions;
+using QuanLyTinDung.Api.Helpers;
 using System.Data.Common;
 using System.Security.Claims;
 
@@ -31,7 +32,9 @@ public class ThamDinhController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<PagedResult<ThamDinhTinDungDto>>> GetAll([FromQuery] int pageSize = 100)
     {
+        var scopedLoanIds = _context.HoSoVays.ScopedLoanIds(User);
         var items = await _context.ThamDinhTinDungs
+            .Where(t => scopedLoanIds.Contains(t.MaHoSo))
             .Include(t => t.HoSoVay)
             .Include(t => t.CanBoThamDinh)
             .OrderByDescending(t => t.NgayThamDinh)
@@ -69,7 +72,9 @@ public class ThamDinhController : ControllerBase
     [HttpGet("ho-so/{hoSoId}")]
     public async Task<ActionResult<ThamDinhTinDungDto>> GetByHoSo(long hoSoId)
     {
+        var scopedLoanIds = _context.HoSoVays.ScopedLoanIds(User);
         var t = await _context.ThamDinhTinDungs
+            .Where(x => scopedLoanIds.Contains(x.MaHoSo))
             .Include(x => x.HoSoVay)
             .Include(x => x.CanBoThamDinh)
             .FirstOrDefaultAsync(x => x.MaHoSo == hoSoId);
@@ -105,6 +110,7 @@ public class ThamDinhController : ControllerBase
 
         // Lấy thông tin hồ sơ để tính tỷ lệ nợ/thu nhập
         var hoSo = await _context.HoSoVays
+            .ScopeToBranch(User)
             .Include(h => h.SanPhamVay)
             .FirstOrDefaultAsync(h => h.MaHoSo == dto.MaHoSo);
         if (hoSo == null) return NotFound(new { message = "Hồ sơ không tồn tại" });

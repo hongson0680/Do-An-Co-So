@@ -179,7 +179,7 @@ const NotificationBell = () => {
               <li
                 key={n.maThongBao}
                 onClick={() => handleClickNotification(n)}
-                className={`cursor-pointer p-3.5 transition-colors hover:bg-slate-50 ${!n.daDoc ? 'bg-jade-50/40' : ''}`}
+                className={`notification-popover-item cursor-pointer p-3.5 transition-colors hover:bg-slate-50 ${!n.daDoc ? 'notification-popover-item--unread bg-jade-50/40' : ''}`}
               >
                 <div className="flex gap-3">
                   <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${n.daDoc ? 'bg-slate-100 text-slate-500' : getIconClasses(n.loai)}`}>

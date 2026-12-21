@@ -82,13 +82,13 @@ const ExportButton = ({ onExport, label = 'Xuất', size = 'md', className = '' 
       ref={menuRef}
       role="menu"
       style={{ position: 'fixed', top: menuRect.top, left: menuRect.left, width: menuRect.width, zIndex: 9999 }}
-      className="overflow-hidden rounded-md border border-[#dfe6ee] bg-white py-1 shadow-menu motion-safe:animate-[menu-in_160ms_var(--ease-enter)]"
+      className="qltd-export-menu overflow-hidden rounded-md border border-[#dfe6ee] bg-white py-1 shadow-menu motion-safe:animate-[menu-in_160ms_var(--ease-enter)]"
     >
       <button
         type="button"
         role="menuitem"
         onClick={() => handleExport('excel')}
-        className="flex h-10 w-full items-center gap-2.5 px-3 text-left text-sm text-slate-700 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50"
+        className="qltd-export-menu-item flex h-10 w-full items-center gap-2.5 px-3 text-left text-sm text-slate-700 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50"
       >
         <FileSpreadsheet size={16} className="text-jade-600" />
         Xuất Excel
@@ -97,7 +97,7 @@ const ExportButton = ({ onExport, label = 'Xuất', size = 'md', className = '' 
         type="button"
         role="menuitem"
         onClick={() => handleExport('pdf')}
-        className="flex h-10 w-full items-center gap-2.5 px-3 text-left text-sm text-slate-700 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50"
+        className="qltd-export-menu-item flex h-10 w-full items-center gap-2.5 px-3 text-left text-sm text-slate-700 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50"
       >
         <FileText size={16} className="text-[#b42318]" />
         Xuất PDF
@@ -113,7 +113,7 @@ const ExportButton = ({ onExport, label = 'Xuất', size = 'md', className = '' 
         type="button"
         onClick={() => setOpen(!open)}
         disabled={loading !== null}
-        className={`inline-flex h-10 items-center gap-2 rounded-md border border-[#c3cfd9] bg-white px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:border-jade-500 hover:text-jade-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-600 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+        className={`qltd-export-trigger inline-flex h-10 items-center gap-2 rounded-md border border-[#c3cfd9] bg-white px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:border-jade-500 hover:text-jade-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-600 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
         title={`Xuất ${label}`}
         aria-expanded={open}
         aria-haspopup="menu"

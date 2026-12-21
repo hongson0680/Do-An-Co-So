@@ -1,13 +1,13 @@
+using System.Diagnostics;
+using System.Security.Claims;
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using QuanLyTinDung.Application.DTOs;
-using QuanLyTinDung.Infrastructure.Data;
 
 namespace QuanLyTinDung.Api.Services;
 
 public interface ICreditFileIntegrityService
 {
-    Task<CreditFileIntegrityResult?> AnalyzeAsync(long hoSoId, CancellationToken cancellationToken = default);
+    Task<CreditFileIntegrityResult?> AnalyzeAsync(ClaimsPrincipal user, long hoSoId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -17,34 +17,30 @@ public interface ICreditFileIntegrityService
 public sealed class CreditFileIntegrityService : ICreditFileIntegrityService
 {
     private static readonly string[] RequiredDocumentTypes = ["CCCD"];
-    private readonly AppDbContext _context;
+    private readonly ICreditEvidenceContextService _evidenceContext;
     private readonly ICreditExplanationProvider _explanationProvider;
     private readonly ILogger<CreditFileIntegrityService> _logger;
+    private readonly IAiGovernanceTelemetry? _telemetry;
 
     public CreditFileIntegrityService(
-        AppDbContext context,
+        ICreditEvidenceContextService evidenceContext,
         ICreditExplanationProvider explanationProvider,
-        ILogger<CreditFileIntegrityService> logger)
+        ILogger<CreditFileIntegrityService> logger,
+        IAiGovernanceTelemetry? telemetry = null)
     {
-        _context = context;
+        _evidenceContext = evidenceContext;
         _explanationProvider = explanationProvider;
         _logger = logger;
+        _telemetry = telemetry;
     }
 
-    public async Task<CreditFileIntegrityResult?> AnalyzeAsync(long hoSoId, CancellationToken cancellationToken = default)
+    public async Task<CreditFileIntegrityResult?> AnalyzeAsync(ClaimsPrincipal user, long hoSoId, CancellationToken cancellationToken = default)
     {
-        var loan = await _context.HoSoVays
-            .AsNoTracking()
-            .Include(x => x.KhachHang)
-            .Include(x => x.SanPhamVay)
-            .FirstOrDefaultAsync(x => x.MaHoSo == hoSoId, cancellationToken);
-        if (loan == null) return null;
+        var stopwatch = Stopwatch.StartNew();
+        var evidence = await _evidenceContext.BuildAsync(user, hoSoId, cancellationToken: cancellationToken);
+        if (evidence == null) return null;
 
-        var documents = await _context.TaiLieuVays
-            .AsNoTracking()
-            .Where(x => x.MaHoSo == hoSoId)
-            .OrderByDescending(x => x.NgayCapNhat)
-            .ToListAsync(cancellationToken);
+        var documents = evidence.TaiLieu;
 
         var checks = new List<IntegrityCheck>();
         var issues = new List<IntegrityIssue>();
@@ -82,7 +78,7 @@ public sealed class CreditFileIntegrityService : ICreditFileIntegrityService
             }
         }
 
-        var invalidPaths = documents.Where(x => string.IsNullOrWhiteSpace(x.DuongDanTapTin) || string.IsNullOrWhiteSpace(x.TenTapTin)).ToList();
+        var invalidPaths = documents.Where(x => !x.CoDuongDanTapTin || string.IsNullOrWhiteSpace(x.TenTapTin)).ToList();
         checks.Add(new IntegrityCheck
         {
             Ma = "DOCUMENT_METADATA",
@@ -111,10 +107,10 @@ public sealed class CreditFileIntegrityService : ICreditFileIntegrityService
         }
 
         var missingStructuredData = new List<string>();
-        if (string.IsNullOrWhiteSpace(loan.KhachHang?.HoTen)) missingStructuredData.Add("họ tên khách hàng");
-        if (string.IsNullOrWhiteSpace(loan.KhachHang?.SoGiayTo)) missingStructuredData.Add("số giấy tờ");
-        if (loan.SoTienDeNghi <= 0) missingStructuredData.Add("số tiền đề nghị");
-        if (loan.KyHanThang <= 0) missingStructuredData.Add("kỳ hạn");
+        if (string.IsNullOrWhiteSpace(evidence.TenKhachHang)) missingStructuredData.Add("họ tên khách hàng");
+        if (string.IsNullOrWhiteSpace(evidence.SoGiayTo)) missingStructuredData.Add("số giấy tờ");
+        if (evidence.SoTienDeNghi <= 0) missingStructuredData.Add("số tiền đề nghị");
+        if (evidence.KyHanThang <= 0) missingStructuredData.Add("kỳ hạn");
         checks.Add(new IntegrityCheck
         {
             Ma = "LOAN_FIELDS",
@@ -133,35 +129,76 @@ public sealed class CreditFileIntegrityService : ICreditFileIntegrityService
         var score = Math.Clamp(100 - (failCount * 28) - (warnCount * 12), 0, 100);
         var result = new CreditFileIntegrityResult
         {
-            MaHoSo = loan.MaHoSo,
-            MaHoSoHienThi = loan.MaHoSoHienThi,
-            TenKhachHang = loan.KhachHang?.HoTen ?? "Chưa có tên khách hàng",
+            MaHoSo = evidence.MaHoSo,
+            MaHoSoHienThi = evidence.MaHoSoHienThi,
+            TenKhachHang = string.IsNullOrWhiteSpace(evidence.TenKhachHang) ? "Chưa có tên khách hàng" : evidence.TenKhachHang,
             DiemSanSang = score,
             TrangThai = failCount > 0 ? "CAN_BO_SUNG" : warnCount > 0 ? "CAN_RASOAT" : "SAN_SANG_THAM_DINH",
             NguonPhanTich = "RULE_ENGINE_FALLBACK",
             GeminiEnabled = _explanationProvider.IsConfigured,
+            Metadata = new CreditAnalysisMetadata
+            {
+                Source = "RULE_ENGINE_FALLBACK",
+                Provider = "INTERNAL",
+                ModelVersion = "approval-advisor-v1",
+                RuleVersion = "approval-advisor-v1",
+                PromptVersion = "credit-integrity-explanation-v1",
+                IsReadOnly = true,
+                RequiresHumanReview = true,
+                FallbackUsed = true,
+                FallbackReason = _explanationProvider.IsConfigured ? "Đang chờ Gemini diễn giải." : "Gemini không được cấu hình.",
+                Limitations = new() { "Chỉ kiểm tra metadata và dữ liệu cấu trúc; chưa đọc nội dung tệp." }
+            },
+            DecisionAssurance = evidence.DecisionAssurance,
             TomTat = failCount > 0 ? "Hồ sơ chưa sẵn sàng để chuyển bước vì còn thiếu dữ liệu hoặc tài liệu cần xử lý." : warnCount > 0 ? "Hồ sơ có thể tiếp tục nhưng cần cán bộ rà soát các cảnh báo." : "Metadata hồ sơ và tài liệu đạt các kiểm tra cơ bản.",
             KiemTra = checks,
             VanDe = issues,
             HanhDongDeXuat = actions.Distinct().ToList(),
-            TaiLieu = documents.Select(x => new IntegrityDocument { MaTaiLieu = x.MaTaiLieu, LoaiTaiLieu = x.LoaiTaiLieu, TenTapTin = x.TenTapTin, PhienBan = x.PhienBan, TrangThaiXacMinh = x.TrangThaiXacMinh, DuongDanHopLe = !string.IsNullOrWhiteSpace(x.DuongDanTapTin) }).ToList(),
-            NguonDuLieu = [
-                new CreditCopilotSource { Loai = "HỒ_SƠ_VAY", MoTa = "Trường dữ liệu cơ bản của hồ sơ vay và khách hàng." },
-                new CreditCopilotSource { Loai = "TÀI_LIỆU_VAY", MoTa = "Metadata tài liệu liên kết; hệ thống chưa gửi nội dung tệp cho Gemini." },
-                new CreditCopilotSource { Loai = "RULE_ENGINE", MoTa = "Các kiểm tra đầy đủ, trạng thái xác minh và tính nhất quán metadata." }
-            ],
+            TaiLieu = documents.Select(x => new IntegrityDocument { MaTaiLieu = x.MaTaiLieu, LoaiTaiLieu = x.LoaiTaiLieu, TenTapTin = x.TenTapTin, PhienBan = x.PhienBan, TrangThaiXacMinh = x.TrangThaiXacMinh, DuongDanHopLe = x.CoDuongDanTapTin }).ToList(),
+            NguonDuLieu = evidence.NguonDuLieu.ToList(),
             GeneratedAt = DateTime.UtcNow
         };
 
-        if (!_explanationProvider.IsConfigured) return result;
+        _telemetry?.RecordDecisionAssurance(!result.DecisionAssurance.CoTheChotQuyetDinh);
+        if (!_explanationProvider.IsConfigured)
+        {
+            _telemetry?.RecordFallback();
+            result.Metadata.ProcessingTimeMs = stopwatch.ElapsedMilliseconds;
+            return result;
+        }
         try
         {
+            _telemetry?.RecordGeminiRequest();
             var response = await _explanationProvider.ExplainAsync(BuildPrompt(result), cancellationToken);
-            return ApplyGemini(result, response);
+            var analyzed = ApplyGemini(result, response);
+            analyzed.Metadata.ProcessingTimeMs = stopwatch.ElapsedMilliseconds;
+            if (analyzed.NguonPhanTich == "GEMINI_HYBRID")
+            {
+                _telemetry?.RecordGeminiSuccess(stopwatch.ElapsedMilliseconds);
+                analyzed.Metadata.Source = "GEMINI_HYBRID";
+                analyzed.Metadata.Provider = "GEMINI";
+                analyzed.Metadata.ModelVersion = "gemini-3.5-flash-lite";
+                analyzed.Metadata.PromptVersion = "credit-integrity-explanation-v1";
+                analyzed.Metadata.FallbackUsed = false;
+                analyzed.Metadata.FallbackReason = null;
+            }
+            else
+            {
+                _telemetry?.RecordGeminiFailure(stopwatch.ElapsedMilliseconds, false, true);
+                _telemetry?.RecordFallback();
+                analyzed.Metadata.FallbackUsed = true;
+                analyzed.Metadata.FallbackReason = "Gemini trả về phản hồi không hợp lệ.";
+            }
+            return analyzed;
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Integrity Gate Gemini unavailable for loan {LoanId}; using deterministic result", hoSoId);
+            _telemetry?.RecordGeminiFailure(stopwatch.ElapsedMilliseconds, ex is TimeoutException or OperationCanceledException, false);
+            _telemetry?.RecordFallback();
+            result.Metadata.ProcessingTimeMs = stopwatch.ElapsedMilliseconds;
+            result.Metadata.FallbackUsed = true;
+            result.Metadata.FallbackReason = ex.GetType().Name;
             return result;
         }
     }

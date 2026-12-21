@@ -6,6 +6,7 @@ using QuanLyTinDung.Application.Services;
 using QuanLyTinDung.Domain.Entities;
 using QuanLyTinDung.Infrastructure.Data;
 using QuanLyTinDung.Api.Extensions;
+using QuanLyTinDung.Api.Helpers;
 
 namespace QuanLyTinDung.Api.Controllers;
 
@@ -34,6 +35,7 @@ public class HopDongController : ControllerBase
         [FromQuery] int pageSize = 10)
     {
         var query = _context.HopDongVays
+            .ScopeContractsToBranch(User)
             .Include(h => h.HoSoVay)
             .AsQueryable();
 
@@ -76,6 +78,7 @@ public class HopDongController : ControllerBase
     public async Task<ActionResult<HopDongVayDto>> GetById(long id)
     {
         var h = await _context.HopDongVays
+            .ScopeContractsToBranch(User)
             .Include(x => x.HoSoVay)
             .FirstOrDefaultAsync(x => x.MaHopDong == id);
 
@@ -102,6 +105,7 @@ public class HopDongController : ControllerBase
     public async Task<ActionResult<HopDongVayDto>> GetByHoSo(long hoSoId)
     {
         var h = await _context.HopDongVays
+            .ScopeContractsToBranch(User)
             .Include(x => x.HoSoVay)
             .FirstOrDefaultAsync(x => x.MaHoSo == hoSoId);
 
@@ -139,6 +143,7 @@ public class HopDongController : ControllerBase
         }
 
         var hoSo = await _context.HoSoVays
+            .ScopeToBranch(User)
             .Include(h => h.SanPhamVay)
             .FirstOrDefaultAsync(h => h.MaHoSo == dto.MaHoSo);
 
@@ -261,7 +266,9 @@ public class HopDongController : ControllerBase
     [Authorize(Roles = QuanLyTinDung.Api.Authorization.Roles.Finance)]
     public async Task<ActionResult> GiaiNgan(long id)
     {
-        var hopDong = await _context.HopDongVays.FindAsync(id);
+        var hopDong = await _context.HopDongVays
+            .ScopeContractsToBranch(User)
+            .FirstOrDefaultAsync(h => h.MaHopDong == id);
         if (hopDong == null) return NotFound();
 
         if (hopDong.NgayGiaiNgan.HasValue)
@@ -304,8 +311,11 @@ public class HopDongController : ControllerBase
     [HttpGet("{id}/lich-tra-no")]
     public async Task<ActionResult<List<LichTraNoDto>>> GetLichTraNo(long id)
     {
+        var scopedContractIds = _context.HopDongVays
+            .ScopeContractsToBranch(User)
+            .Select(h => h.MaHopDong);
         var items = await _context.LichTraNos
-            .Where(l => l.MaHopDong == id)
+            .Where(l => scopedContractIds.Contains(l.MaHopDong) && l.MaHopDong == id)
             .OrderBy(l => l.KyThanhToan)
             .Select(l => new LichTraNoDto
             {

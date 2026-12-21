@@ -7,6 +7,7 @@ using QuanLyTinDung.Application.Services;
 using QuanLyTinDung.Domain.Entities;
 using QuanLyTinDung.Infrastructure.Data;
 using QuanLyTinDung.Api.Extensions;
+using QuanLyTinDung.Api.Helpers;
 
 namespace QuanLyTinDung.Api.Controllers;
 
@@ -38,7 +39,9 @@ public class TaiLieuVayController : ControllerBase
         [FromQuery] string? loaiTaiLieu = null,
         [FromQuery] string? trangThai = null)
     {
-        var query = _context.TaiLieuVays.AsQueryable();
+        var scopedLoanIds = _context.HoSoVays.ScopedLoanIds(User);
+        var query = _context.TaiLieuVays
+            .Where(t => scopedLoanIds.Contains(t.MaHoSo));
 
         // Guard: pageNumber/pageSize <= 0 làm Skip/Take âm → 500
         pageNumber = Math.Max(1, pageNumber);
@@ -97,7 +100,10 @@ public class TaiLieuVayController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<TaiLieuVayDto>> GetById(long id)
     {
-        var item = await _context.TaiLieuVays.FindAsync(id);
+        var scopedLoanIds = _context.HoSoVays.ScopedLoanIds(User);
+        var item = await _context.TaiLieuVays
+            .Where(t => scopedLoanIds.Contains(t.MaHoSo))
+            .FirstOrDefaultAsync(t => t.MaTaiLieu == id);
         if (item == null) return NotFound();
 
         var hoSo = await _context.HoSoVays.FindAsync(item.MaHoSo);
@@ -127,7 +133,9 @@ public class TaiLieuVayController : ControllerBase
     [Authorize(Roles = QuanLyTinDung.Api.Authorization.Roles.CollateralManagers)]
     public async Task<ActionResult<TaiLieuVayDto>> Create([FromBody] CreateTaiLieuVayDto dto)
     {
-        var hoSo = await _context.HoSoVays.FindAsync(dto.MaHoSo);
+        var hoSo = await _context.HoSoVays
+            .ScopeToBranch(User)
+            .FirstOrDefaultAsync(h => h.MaHoSo == dto.MaHoSo);
         if (hoSo == null)
         {
             return BadRequest(new { message = $"Hồ sơ {dto.MaHoSo} không tồn tại" });
@@ -179,7 +187,10 @@ public class TaiLieuVayController : ControllerBase
     [Authorize(Roles = QuanLyTinDung.Api.Authorization.Roles.CollateralManagers)]
     public async Task<ActionResult> Update(long id, [FromBody] UpdateTaiLieuVayDto dto)
     {
-        var item = await _context.TaiLieuVays.FindAsync(id);
+        var scopedLoanIds = _context.HoSoVays.ScopedLoanIds(User);
+        var item = await _context.TaiLieuVays
+            .Where(t => scopedLoanIds.Contains(t.MaHoSo))
+            .FirstOrDefaultAsync(t => t.MaTaiLieu == id);
         if (item == null) return NotFound();
 
         var cu = $"{item.LoaiTaiLieu} - {item.TenTapTin} - {item.TrangThaiXacMinh}";
@@ -208,7 +219,10 @@ public class TaiLieuVayController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<ActionResult> Delete(long id)
     {
-        var item = await _context.TaiLieuVays.FindAsync(id);
+        var scopedLoanIds = _context.HoSoVays.ScopedLoanIds(User);
+        var item = await _context.TaiLieuVays
+            .Where(t => scopedLoanIds.Contains(t.MaHoSo))
+            .FirstOrDefaultAsync(t => t.MaTaiLieu == id);
         if (item == null) return NotFound();
 
         var thongTin = $"{item.LoaiTaiLieu} - {item.TenTapTin}";

@@ -52,10 +52,17 @@ interface Props {
  * một khuyến nghị duy nhất. Nút "Áp dụng" điền sẵn số tiền và lãi suất
  * vào form quyết định — người phê duyệt vẫn phải bấm xác nhận.
  */
+const assuranceConfig = {
+  DAT_KIEM_SOAT: { label: 'Đạt kiểm soát', tone: 'border-jade-200 bg-jade-50/70 text-jade-900', icon: CheckCircle2 },
+  CAN_XEM_XET: { label: 'Cần xem xét', tone: 'border-amber-200 bg-amber-50/70 text-amber-950', icon: AlertTriangle },
+  KHONG_NHAT_QUAN: { label: 'Không nhất quán', tone: 'border-red-200 bg-red-50/70 text-red-950', icon: XCircle },
+  CHUA_DU_DU_LIEU: { label: 'Chưa đủ dữ liệu', tone: 'border-slate-200 bg-slate-50 text-slate-900', icon: Info },
+} as const;
+
 const ApprovalAdvisorPanel = ({ advisor, loading, onApply, disabled }: Props) => {
   if (loading) {
     return (
-      <div className="rounded-panel border border-slate-200 bg-slate-50 p-5" aria-busy="true">
+      <div className="qltd-advisor-panel rounded-panel border border-slate-200 bg-slate-50 p-5" aria-busy="true">
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
           <Sparkles size={16} className="text-jade-600" /> Trợ lý quyết định
         </div>
@@ -71,13 +78,26 @@ const ApprovalAdvisorPanel = ({ advisor, loading, onApply, disabled }: Props) =>
   if (!advisor) return null;
 
   const config = verdictConfig[advisor.khangKhuyenDinh];
+  const assurance = advisor.decisionAssurance ?? {
+    trangThai: 'CHUA_DU_DU_LIEU' as const,
+    nhan: 'Chưa đủ dữ liệu',
+    mucDo: 'HIGH' as const,
+    coTheChotQuyetDinh: false,
+    canEscalate: false,
+    viPham: [],
+    khoangTrongBangChung: [],
+    cauHoiCanLamRo: [],
+    nguonKiemTra: 'APPROVAL_ADVISOR_RULE_ENGINE',
+  };
+  const assuranceView = assuranceConfig[assurance.trangThai] ?? assuranceConfig.CHUA_DU_DU_LIEU;
+  const AssuranceIcon = assuranceView.icon;
   const Icon = config.icon;
   const passCount = advisor.kiemTra.filter((c) => c.trangThai === 'PASS').length;
   const warnCount = advisor.kiemTra.filter((c) => c.trangThai === 'WARN').length;
   const failCount = advisor.kiemTra.filter((c) => c.trangThai === 'FAIL').length;
 
   return (
-    <div className={`rounded-panel border p-5 motion-safe:animate-[fade-scale-in_240ms_var(--ease-enter)] ${config.tone}`}>
+    <div className={`qltd-advisor-panel rounded-panel border p-5 motion-safe:animate-[fade-scale-in_240ms_var(--ease-enter)] ${config.tone}`}>
       <div className="flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900">
           <Sparkles size={16} className="text-jade-600" /> Trợ lý quyết định
@@ -94,6 +114,24 @@ const ApprovalAdvisorPanel = ({ advisor, loading, onApply, disabled }: Props) =>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-slate-950">{config.label}</p>
           <p className="mt-1 text-[13px] leading-5 text-slate-600">{advisor.tomTat}</p>
+        </div>
+      </div>
+
+      <div className={`mt-4 rounded-control border p-3 ${assuranceView.tone}`} role="status" aria-label="Kiểm soát quyết định tín dụng">
+        <div className="flex items-start gap-2">
+          <AssuranceIcon size={16} className="mt-0.5 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold">Kiểm soát quyết định: {assuranceView.label}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-semibold">{assurance.coTheChotQuyetDinh ? 'Có thể chốt sau kiểm tra' : 'Chưa thể chốt'}</span>
+                {assurance.canEscalate && <span className="rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-semibold">Cần escalation</span>}
+              </div>
+            </div>
+            <p className="mt-1 text-[10px] opacity-75">Nguồn: {assurance.nguonKiemTra}</p>
+            {assurance.viPham.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px] leading-4">{assurance.viPham.map((item) => <li key={item}>{item}</li>)}</ul>}
+            {assurance.khoangTrongBangChung.length > 0 && <p className="mt-2 text-[11px] leading-4"><strong>Khoảng trống bằng chứng:</strong> {assurance.khoangTrongBangChung.join(' · ')}</p>}
+            {assurance.cauHoiCanLamRo.length > 0 && <details className="mt-2"><summary className="cursor-pointer text-[11px] font-semibold">Câu hỏi cần làm rõ ({assurance.cauHoiCanLamRo.length})</summary><ul className="mt-1 list-disc space-y-1 pl-4 text-[11px] leading-4">{assurance.cauHoiCanLamRo.map((item) => <li key={item}>{item}</li>)}</ul></details>}</div>
         </div>
       </div>
 
@@ -115,7 +153,7 @@ const ApprovalAdvisorPanel = ({ advisor, loading, onApply, disabled }: Props) =>
 
       <ul className="mt-4 space-y-2">
         {advisor.kiemTra.map((check) => (
-          <li key={check.ma} className="rounded-control border border-white/70 bg-white/70 p-3">
+          <li key={check.ma} className="qltd-advisor-detail rounded-control border border-white/70 bg-white/70 p-3">
             <div className="flex items-start gap-2.5">
               <span className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border ${checkTone(check.trangThai)}`}>
                 {checkIcon(check.trangThai)}
@@ -130,7 +168,7 @@ const ApprovalAdvisorPanel = ({ advisor, loading, onApply, disabled }: Props) =>
       </ul>
 
       {advisor.khangKhuyenDinh !== 'TU_CHOI' && advisor.soTienDeNghiDuyet > 0 && (
-        <div className="mt-4 rounded-control border border-white/70 bg-white/70 p-3">
+        <div className="qltd-advisor-detail mt-4 rounded-control border border-white/70 bg-white/70 p-3">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Thông số đề xuất</p>
           <div className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1">
             <p className="text-sm font-semibold tabular-nums text-slate-950">

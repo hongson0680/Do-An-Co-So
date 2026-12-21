@@ -9,6 +9,8 @@ public sealed class CreditFileIntegrityResult
     public string TrangThai { get; set; } = "CAN_BO_SUNG";
     public string NguonPhanTich { get; set; } = "RULE_ENGINE_FALLBACK";
     public bool GeminiEnabled { get; set; }
+    public CreditAnalysisMetadata Metadata { get; set; } = new();
+    public DecisionAssuranceResult DecisionAssurance { get; set; } = new();
     public bool CanNguoiDungXemXet { get; set; } = true;
     public string TomTat { get; set; } = string.Empty;
     public List<IntegrityCheck> KiemTra { get; set; } = new();

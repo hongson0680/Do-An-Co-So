@@ -6,6 +6,7 @@ using QuanLyTinDung.Application.Services;
 using QuanLyTinDung.Domain.Entities;
 using QuanLyTinDung.Infrastructure.Data;
 using QuanLyTinDung.Api.Extensions;
+using QuanLyTinDung.Api.Helpers;
 
 namespace QuanLyTinDung.Api.Controllers;
 
@@ -35,7 +36,9 @@ public class TaiSanDamBaoController : ControllerBase
         [FromQuery] long? maHoSo = null,
         [FromQuery] string? loaiTaiSan = null)
     {
-        var query = _context.TaiSanDamBaos.AsQueryable();
+        var scopedLoanIds = _context.HoSoVays.ScopedLoanIds(User);
+        var query = _context.TaiSanDamBaos
+            .Where(t => scopedLoanIds.Contains(t.MaHoSo));
 
         // Guard: pageNumber/pageSize <= 0 làm Skip/Take âm → 500
         pageNumber = Math.Max(1, pageNumber);
@@ -87,7 +90,10 @@ public class TaiSanDamBaoController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<TaiSanDamBaoDto>> GetById(long id)
     {
-        var item = await _context.TaiSanDamBaos.FindAsync(id);
+        var scopedLoanIds = _context.HoSoVays.ScopedLoanIds(User);
+        var item = await _context.TaiSanDamBaos
+            .Where(t => scopedLoanIds.Contains(t.MaHoSo))
+            .FirstOrDefaultAsync(t => t.MaTaiSan == id);
         if (item == null) return NotFound();
 
         var hoSo = await _context.HoSoVays.FindAsync(item.MaHoSo);
@@ -132,7 +138,9 @@ public class TaiSanDamBaoController : ControllerBase
                 return BadRequest(new { message = "Tình trạng pháp lý không được để trống" });
 
             // Kiểm tra hồ sơ tồn tại
-            var hoSo = await _context.HoSoVays.FindAsync(dto.MaHoSo);
+            var hoSo = await _context.HoSoVays
+                .ScopeToBranch(User)
+                .FirstOrDefaultAsync(h => h.MaHoSo == dto.MaHoSo);
             if (hoSo == null)
             {
                 return BadRequest(new { message = $"Hồ sơ {dto.MaHoSo} không tồn tại" });
@@ -221,7 +229,10 @@ public class TaiSanDamBaoController : ControllerBase
     {
         try
         {
-            var item = await _context.TaiSanDamBaos.FindAsync(id);
+            var scopedLoanIds = _context.HoSoVays.ScopedLoanIds(User);
+            var item = await _context.TaiSanDamBaos
+                .Where(t => scopedLoanIds.Contains(t.MaHoSo))
+                .FirstOrDefaultAsync(t => t.MaTaiSan == id);
             if (item == null) return NotFound();
 
             var giaTriCu = $"{item.LoaiTaiSan} - {item.GiaTriUocTinh:N0}đ - LTV {item.TyLeVayGiaTriTS * 100}%";
@@ -264,7 +275,10 @@ public class TaiSanDamBaoController : ControllerBase
     {
         try
         {
-            var item = await _context.TaiSanDamBaos.FindAsync(id);
+            var scopedLoanIds = _context.HoSoVays.ScopedLoanIds(User);
+            var item = await _context.TaiSanDamBaos
+                .Where(t => scopedLoanIds.Contains(t.MaHoSo))
+                .FirstOrDefaultAsync(t => t.MaTaiSan == id);
             if (item == null) return NotFound();
 
             var thongTin = $"{item.LoaiTaiSan} - {item.GiaTriUocTinh:N0}đ";

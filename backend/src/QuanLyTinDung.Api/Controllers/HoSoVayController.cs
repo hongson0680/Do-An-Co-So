@@ -113,6 +113,7 @@ public class HoSoVayController : ControllerBase
     public async Task<ActionResult<HoSoVayDto>> GetById(long id)
     {
         var h = await _context.HoSoVays
+            .ScopeToBranch(User)
             .Include(x => x.KhachHang)
             .Include(x => x.SanPhamVay)
             .Include(x => x.CanBo)
@@ -273,7 +274,9 @@ SELECT CAST(SCOPE_IDENTITY() AS bigint);";
     [Authorize(Roles = Roles.Originators)]
     public async Task<ActionResult> UpdateTrangThai(long id, [FromBody] UpdateTrangThaiDto dto)
     {
-        var hoSo = await _context.HoSoVays.FindAsync(id);
+        var hoSo = await _context.HoSoVays
+            .ScopeToBranch(User)
+            .FirstOrDefaultAsync(x => x.MaHoSo == id);
         if (hoSo == null) return NotFound();
 
         var trangThaiCu = hoSo.TrangThai;
@@ -382,7 +385,9 @@ WHERE ma_ho_so = @id";
     [Authorize(Roles = Roles.AdminOnly)]
     public async Task<ActionResult> Delete(long id)
     {
-        var hoSo = await _context.HoSoVays.FindAsync(id);
+        var hoSo = await _context.HoSoVays
+            .ScopeToBranch(User)
+            .FirstOrDefaultAsync(x => x.MaHoSo == id);
         if (hoSo == null) return NotFound();
 
         var maHienThi = hoSo.MaHoSoHienThi;

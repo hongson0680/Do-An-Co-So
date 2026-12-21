@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, FileCheck2, Loader2, ShieldAlert, Sparkles } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileCheck2, Loader2, ShieldAlert, Sparkles, UserCheck } from 'lucide-react';
 import type { CreditFileIntegrityResult, IntegrityCheck, IntegrityIssue } from '../../../api/credit-file-integrity.api';
 import Button from '../../../components/common/Button';
 
@@ -19,6 +19,20 @@ const checkTone: Record<string, string> = {
   PASS: 'border-emerald-200 bg-emerald-50 text-emerald-800',
   WARN: 'border-amber-200 bg-amber-50 text-amber-800',
   FAIL: 'border-red-200 bg-red-50 text-red-800',
+};
+
+const assuranceTone: Record<string, string> = {
+  DAT_KIEM_SOAT: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+  CAN_XEM_XET: 'border-amber-200 bg-amber-50 text-amber-950',
+  KHONG_NHAT_QUAN: 'border-red-200 bg-red-50 text-red-950',
+  CHUA_DU_DU_LIEU: 'border-slate-200 bg-slate-50 text-slate-900',
+};
+
+const assuranceLabel: Record<string, string> = {
+  DAT_KIEM_SOAT: 'Đạt kiểm soát',
+  CAN_XEM_XET: 'Cần xem xét',
+  KHONG_NHAT_QUAN: 'Không nhất quán',
+  CHUA_DU_DU_LIEU: 'Chưa đủ dữ liệu',
 };
 
 function CheckIcon({ status }: { status: string }) {
@@ -97,6 +111,25 @@ export default function CreditFileIntegrityPanel({ result, loading, error, onAna
               </div>
             </div>
 
+            <div className={`rounded-control border p-4 ${assuranceTone[result.decisionAssurance.trangThai] || assuranceTone.CHUA_DU_DU_LIEU}`} role="status" aria-label="Kiểm soát quyết định tín dụng">
+              <div className="flex items-start gap-2">
+                <UserCheck size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold">Kiểm soát quyết định: {assuranceLabel[result.decisionAssurance.trangThai] || result.decisionAssurance.nhan}</h3>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                      <span className="rounded-full bg-white/70 px-2 py-1">{result.decisionAssurance.coTheChotQuyetDinh ? 'Có thể chốt sau kiểm tra' : 'Chưa thể chốt'}</span>
+                      {result.decisionAssurance.canEscalate && <span className="rounded-full bg-white/70 px-2 py-1">Cần escalation</span>}
+                    </div>
+                  </div>
+                  {result.decisionAssurance.viPham.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5">{result.decisionAssurance.viPham.map((item) => <li key={item}>{item}</li>)}</ul>}
+                  {result.decisionAssurance.khoangTrongBangChung.length > 0 && <p className="mt-2 text-xs leading-5"><strong>Khoảng trống bằng chứng:</strong> {result.decisionAssurance.khoangTrongBangChung.join(' · ')}</p>}
+                  {result.decisionAssurance.cauHoiCanLamRo.length > 0 && <details className="mt-2"><summary className="cursor-pointer text-xs font-semibold">Câu hỏi cần làm rõ ({result.decisionAssurance.cauHoiCanLamRo.length})</summary><ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-5">{result.decisionAssurance.cauHoiCanLamRo.map((item) => <li key={item}>{item}</li>)}</ul></details>}
+                  <p className="mt-2 text-[11px] opacity-75">Nguồn: {result.decisionAssurance.nguonKiemTra} · {result.metadata.processingTimeMs ?? 0} ms</p>
+                </div>
+              </div>
+            </div>
+
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(280px,0.9fr)]">
               <div>
                 <h3 className="mb-2 text-sm font-semibold text-slate-900 dark:text-slate-100">Các điểm kiểm tra</h3>
@@ -110,6 +143,7 @@ export default function CreditFileIntegrityPanel({ result, loading, error, onAna
 
             <div className="border-t border-slate-200 pt-4 dark:border-slate-700">
               <p className="text-xs text-slate-500 dark:text-slate-400">Nguồn: hồ sơ vay, metadata tài liệu và rule engine. Gemini không được gửi nội dung file và không có quyền ghi dữ liệu.</p>
+              <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">{result.metadata.fallbackUsed ? 'Đang dùng fallback nội bộ' : 'Gemini đã diễn giải'} · {result.metadata.processingTimeMs ?? 0} ms · Rule {result.metadata.ruleVersion}</p>
             </div>
           </div>
         )}

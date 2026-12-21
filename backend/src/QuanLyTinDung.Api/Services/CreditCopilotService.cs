@@ -1,6 +1,9 @@
+using System.Diagnostics;
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using QuanLyTinDung.Api.Authorization;
+using QuanLyTinDung.Api.Helpers;
 using QuanLyTinDung.Application.DTOs;
 using QuanLyTinDung.Application.Services;
 using QuanLyTinDung.Infrastructure.Data;
@@ -10,7 +13,7 @@ namespace QuanLyTinDung.Api.Services;
 
 public interface ICreditCopilotService
 {
-    Task<CreditCopilotResult?> AnalyzeAsync(long hoSoId, string role, CancellationToken cancellationToken = default);
+    Task<CreditCopilotResult?> AnalyzeAsync(ClaimsPrincipal user, long hoSoId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -26,6 +29,8 @@ public sealed class CreditCopilotService : ICreditCopilotService
     private readonly ILogger<CreditCopilotService> _logger;
     private readonly IRiskScoringModelService _riskModelService;
     private readonly ICreditExplanationProvider _explanationProvider;
+    private readonly ICreditEvidenceContextService _evidenceContext;
+    private readonly IAiGovernanceTelemetry? _telemetry;
 
     public CreditCopilotService(
         AppDbContext context,
@@ -34,7 +39,9 @@ public sealed class CreditCopilotService : ICreditCopilotService
         IConfiguration configuration,
         ILogger<CreditCopilotService> logger,
         IRiskScoringModelService riskModelService,
-        ICreditExplanationProvider explanationProvider)
+        ICreditExplanationProvider explanationProvider,
+        ICreditEvidenceContextService evidenceContext,
+        IAiGovernanceTelemetry? telemetry = null)
     {
         _context = context;
         _advisor = advisor;
@@ -43,14 +50,18 @@ public sealed class CreditCopilotService : ICreditCopilotService
         _logger = logger;
         _riskModelService = riskModelService;
         _explanationProvider = explanationProvider;
+        _evidenceContext = evidenceContext;
+        _telemetry = telemetry;
     }
 
-    public async Task<CreditCopilotResult?> AnalyzeAsync(long hoSoId, string role, CancellationToken cancellationToken = default)
+    public async Task<CreditCopilotResult?> AnalyzeAsync(ClaimsPrincipal user, long hoSoId, CancellationToken cancellationToken = default)
     {
-        var record = await BuildRecordAsync(hoSoId, role, cancellationToken);
-        if (record == null) return null;
+        var stopwatch = Stopwatch.StartNew();
+        var evidence = await _evidenceContext.BuildAsync(user, hoSoId, cancellationToken: cancellationToken);
+        if (evidence == null) return null;
+        var record = await BuildRecordAsync(evidence, cancellationToken);
 
-        var training = await BuildTrainingRecordsAsync(cancellationToken);
+        var training = await BuildTrainingRecordsAsync(user, cancellationToken);
         var trainingResult = _riskModelService.Train(training);
         record.RiskPrediction = trainingResult.Model == null
             ? new RiskModelPrediction
@@ -60,23 +71,42 @@ public sealed class CreditCopilotService : ICreditCopilotService
                 PositiveSamples = trainingResult.PositiveSamples,
                 NegativeSamples = trainingResult.NegativeSamples,
                 TrainingAccuracy = trainingResult.Accuracy,
+                Evaluation = trainingResult.Evaluation,
                 Message = trainingResult.Message
             }
             : _riskModelService.Predict(trainingResult.Model, ToRiskRecord(record));
 
         var fallback = BuildFallback(record);
-        if (!IsAiConfigured()) return fallback;
+        _telemetry?.RecordDecisionAssurance(!record.RuleResult.DecisionAssurance.CoTheChotQuyetDinh);
+        if (!IsAiConfigured())
+        {
+            _telemetry?.RecordFallback();
+            return WithProcessingMetadata(fallback, stopwatch.ElapsedMilliseconds, "Gemini không được cấu hình.");
+        }
 
         try
         {
+            _telemetry?.RecordGeminiRequest();
             var response = await AskGeminiAsync(record, cancellationToken);
             var parsed = ParseModelResponse(response, record);
-            return parsed ?? fallback;
+            if (parsed == null)
+            {
+                _telemetry?.RecordGeminiFailure(stopwatch.ElapsedMilliseconds, false, true);
+                _telemetry?.RecordFallback();
+                return WithProcessingMetadata(fallback, stopwatch.ElapsedMilliseconds, "Gemini trả về phản hồi không hợp lệ.");
+            }
+            _telemetry?.RecordGeminiSuccess(stopwatch.ElapsedMilliseconds);
+            return WithProcessingMetadata(parsed, stopwatch.ElapsedMilliseconds, null);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Credit Copilot unavailable for loan {LoanId}; using deterministic fallback", hoSoId);
-            return fallback;
+            // Không để lỗi/network/quota của Gemini làm gián đoạn nghiệp vụ.
+            // Không ghi prompt, response hoặc API key vào log.
+            _logger.LogWarning("Credit Copilot provider unavailable for loan {LoanId} ({Reason}); using deterministic fallback", hoSoId, ex.GetType().Name);
+            var isTimeout = ex is TimeoutException or OperationCanceledException;
+            _telemetry?.RecordGeminiFailure(stopwatch.ElapsedMilliseconds, isTimeout, false);
+            _telemetry?.RecordFallback();
+            return WithProcessingMetadata(fallback, stopwatch.ElapsedMilliseconds, ex.GetType().Name);
         }
     }
 
@@ -85,64 +115,45 @@ public sealed class CreditCopilotService : ICreditCopilotService
         return _explanationProvider.IsConfigured;
     }
 
-    private async Task<CreditRecord?> BuildRecordAsync(long hoSoId, string role, CancellationToken cancellationToken)
+    private static CreditCopilotResult WithProcessingMetadata(CreditCopilotResult result, long elapsedMs, string? fallbackReason)
     {
-        var loan = await _context.HoSoVays
-            .AsNoTracking()
-            .Include(h => h.SanPhamVay)
-            .Include(h => h.KhachHang)
-            .FirstOrDefaultAsync(h => h.MaHoSo == hoSoId, cancellationToken);
-        if (loan == null) return null;
+        result.Metadata.ProcessingTimeMs = elapsedMs;
+        result.Metadata.FallbackUsed = fallbackReason != null;
+        result.Metadata.FallbackReason = fallbackReason;
+        return result;
+    }
 
-        var appraisal = await _context.ThamDinhTinDungs
-            .AsNoTracking()
-            .Where(t => t.MaHoSo == hoSoId)
-            .OrderByDescending(t => t.NgayThamDinh)
-            .FirstOrDefaultAsync(cancellationToken);
-        var collateral = await _context.TaiSanDamBaos
-            .AsNoTracking()
-            .Where(t => t.MaHoSo == hoSoId)
-            .OrderByDescending(t => t.MaTaiSan)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        var input = new ApprovalAdvisorInput
+    private Task<CreditRecord> BuildRecordAsync(CreditEvidenceContext evidence, CancellationToken cancellationToken)
+    {
+        var appraisal = evidence.ThamDinh == null ? null : new ThamDinhTinDung
         {
-            SoTienDeNghi = loan.SoTienDeNghi,
-            KyHanThang = loan.KyHanThang,
-            DaThamDinh = appraisal != null,
-            DiemRuiRo = appraisal?.DiemRuiRo,
-            TyLeNoThuNhap = appraisal?.TyLeNoThuNhap,
-            ThuNhapXacMinh = appraisal?.ThuNhapXacMinh,
-            ChiPhiHangThang = appraisal?.ChiPhiHangThang,
-            KhuyenNgh = appraisal?.KhuyenNgh,
-            CoTaiSanBaoDam = collateral != null,
-            GiaTriTaiSanBaoDam = collateral?.GiaTriUocTinh,
-            TyLeVayGiaTriTS = collateral?.TyLeVayGiaTriTS,
-            BaoHiemConHieuLuc = collateral == null ? null : collateral.NgayHetHanBaoHiem == null || collateral.NgayHetHanBaoHiem >= DateTime.Now,
-            YeuCauTaiSanBaoDam = loan.SanPhamVay?.YeuCauTsdb ?? false,
-            HanMucToiDa = loan.SanPhamVay?.HanMucToiDa,
-            KyHanToiThieu = loan.SanPhamVay?.KyHanToiThieu,
-            KyHanToiDa = loan.SanPhamVay?.KyHanToiDa,
-            LaiSuatSanPham = loan.SanPhamVay?.LaiSuat,
-            MucDoRuiRoKhachHang = loan.KhachHang?.MucDoRuiRo.ToString(),
-            HanMucPheDuyet = _approvalPolicy.GetLimit(role),
-            SoNgayCho = Math.Max(0, (int)(DateTime.Now - loan.NgayTao).TotalDays)
+            DiemRuiRo = evidence.ThamDinh.DiemRuiRo ?? 0m,
+            TyLeNoThuNhap = evidence.ThamDinh.TyLeNoThuNhap ?? 0m,
+            ThuNhapXacMinh = evidence.ThamDinh.ThuNhapXacMinh ?? 0m,
+            ChiPhiHangThang = evidence.ThamDinh.ChiPhiHangThang ?? 0m,
+            KhuyenNgh = evidence.ThamDinh.KhuyenNgh,
+            NgayThamDinh = evidence.ThamDinh.NgayThamDinh ?? DateTime.MinValue
         };
-
-        return new CreditRecord
+        var input = evidence.RuleInput;
+        var collateral = evidence.TaiSanBaoDam == null ? null : new TaiSanDamBao
         {
-            LoanId = loan.MaHoSo,
-            DisplayId = loan.MaHoSoHienThi,
-            Amount = loan.SoTienDeNghi,
-            TermMonths = loan.KyHanThang,
-            Purpose = loan.MucDich,
-            ProductName = loan.SanPhamVay?.TenSanPham,
-            CustomerRisk = loan.KhachHang?.MucDoRuiRo.ToString(),
+            GiaTriUocTinh = evidence.TaiSanBaoDam.GiaTriUocTinh ?? 0m,
+            TyLeVayGiaTriTS = evidence.TaiSanBaoDam.TyLeVayGiaTriTS ?? 0m
+        };
+        return Task.FromResult(new CreditRecord
+        {
+            LoanId = evidence.MaHoSo,
+            DisplayId = evidence.MaHoSoHienThi,
+            Amount = evidence.SoTienDeNghi,
+            TermMonths = evidence.KyHanThang,
+            Purpose = evidence.MucDich,
+            ProductName = evidence.TenSanPham,
+            CustomerRisk = evidence.MucDoRuiRoKhachHang,
             Appraisal = appraisal,
             Collateral = collateral,
             Input = input,
-            RuleResult = _advisor.Advise(input)
-        };
+            RuleResult = evidence.RuleResult
+        });
     }
 
     private Task<string> AskGeminiAsync(CreditRecord record, CancellationToken cancellationToken)
@@ -220,19 +231,33 @@ public sealed class CreditCopilotService : ICreditCopilotService
         {
             var model = JsonSerializer.Deserialize<ModelOutput>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
             if (model == null || string.IsNullOrWhiteSpace(model.Summary)) return null;
+            if (!TryNormalizeModelOutput(model, out var normalized)) return null;
+
             return new CreditCopilotResult
             {
                 MaHoSoHienThi = record.DisplayId,
                 NguonPhanTich = "GEMINI_HYBRID",
                 AiEnabled = true,
-                TomTat = model.Summary,
+                Metadata = new CreditAnalysisMetadata
+                {
+                    Source = "GEMINI_HYBRID",
+                    Provider = "GEMINI",
+                    ModelVersion = "gemini-3.5-flash-lite",
+                    RuleVersion = "approval-advisor-v1",
+                    PromptVersion = "credit-explanation-v1",
+                    IsReadOnly = true,
+                    RequiresHumanReview = true,
+                    Limitations = new() { "Gemini chỉ diễn giải evidence packet đã được backend kiểm chứng." }
+                },
+                TomTat = normalized.Summary,
                 KetLuanRule = record.RuleResult.KhangKhuyenDinh,
                 DiemTinCay = record.RuleResult.DiemTinDong,
                 CanNguoiDungXemXet = true,
-                DiemTichCuc = model.Strengths ?? new(),
-                DiemCanLuuY = model.Concerns ?? new(),
-                HanhDongDeXuat = model.Actions ?? new(),
-                KhoangTrongDuLieu = model.EvidenceGaps ?? MissingEvidence(record),
+                DecisionAssurance = record.RuleResult.DecisionAssurance,
+                DiemTichCuc = normalized.Strengths,
+                DiemCanLuuY = normalized.Concerns,
+                HanhDongDeXuat = normalized.Actions,
+                KhoangTrongDuLieu = normalized.EvidenceGaps.Count > 0 ? normalized.EvidenceGaps : MissingEvidence(record),
                 NguonDuLieu = Sources(record),
                 KiemTraQuyTac = record.RuleResult.KiemTra,
                 MoHinhRuiRo = record.RiskPrediction,
@@ -243,6 +268,56 @@ public sealed class CreditCopilotService : ICreditCopilotService
         {
             return null;
         }
+    }
+
+    private static bool TryNormalizeModelOutput(ModelOutput model, out NormalizedModelOutput normalized)
+    {
+        normalized = new NormalizedModelOutput
+        {
+            Summary = model.Summary.Trim(),
+            Strengths = NormalizeEvidence(model.Strengths),
+            Concerns = NormalizeEvidence(model.Concerns),
+            Actions = NormalizeStrings(model.Actions),
+            EvidenceGaps = NormalizeStrings(model.EvidenceGaps)
+        };
+
+        return normalized.Summary.Length <= 2000
+            && normalized.Strengths.Count <= 20
+            && normalized.Concerns.Count <= 20
+            && normalized.Actions.Count <= 20
+            && normalized.EvidenceGaps.Count <= 20;
+    }
+
+    private static List<CreditCopilotEvidence> NormalizeEvidence(IEnumerable<CreditCopilotEvidence>? items)
+        => (items ?? Enumerable.Empty<CreditCopilotEvidence>())
+            .Where(x => !string.IsNullOrWhiteSpace(x.TieuDe) && !string.IsNullOrWhiteSpace(x.ChiTiet))
+            .Take(20)
+            .Select(x => new CreditCopilotEvidence
+            {
+                Ma = Trim(x.Ma, 80),
+                TieuDe = Trim(x.TieuDe, 240),
+                ChiTiet = Trim(x.ChiTiet, 600),
+                MucDo = x.MucDo is "PASS" or "WARN" or "FAIL" ? x.MucDo : "WARN"
+            })
+            .ToList();
+
+    private static List<string> NormalizeStrings(IEnumerable<string>? items)
+        => (items ?? Enumerable.Empty<string>())
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Take(20)
+            .Select(x => Trim(x, 400))
+            .ToList();
+
+    private static string Trim(string value, int maxLength)
+        => value.Trim().Length <= maxLength ? value.Trim() : value.Trim()[..maxLength];
+
+    private sealed class NormalizedModelOutput
+    {
+        public string Summary { get; init; } = string.Empty;
+        public List<CreditCopilotEvidence> Strengths { get; init; } = new();
+        public List<CreditCopilotEvidence> Concerns { get; init; } = new();
+        public List<string> Actions { get; init; } = new();
+        public List<string> EvidenceGaps { get; init; } = new();
     }
 
     private static CreditCopilotResult BuildFallback(CreditRecord record)
@@ -270,10 +345,22 @@ public sealed class CreditCopilotService : ICreditCopilotService
             MaHoSoHienThi = record.DisplayId,
             NguonPhanTich = "RULE_ENGINE_FALLBACK",
             AiEnabled = false,
+            Metadata = new CreditAnalysisMetadata
+            {
+                Source = "RULE_ENGINE_FALLBACK",
+                Provider = "INTERNAL",
+                ModelVersion = "approval-advisor-v1",
+                RuleVersion = "approval-advisor-v1",
+                PromptVersion = "credit-explanation-v1",
+                IsReadOnly = true,
+                RequiresHumanReview = true,
+                Limitations = new() { "Gemini không khả dụng; kết quả chỉ dùng kiểm tra deterministic nội bộ." }
+            },
             TomTat = $"Phân tích theo rule engine: {record.RuleResult.TomTat}",
             KetLuanRule = record.RuleResult.KhangKhuyenDinh,
             DiemTinCay = record.RuleResult.DiemTinDong,
             CanNguoiDungXemXet = true,
+            DecisionAssurance = record.RuleResult.DecisionAssurance,
             DiemTichCuc = strengths,
             DiemCanLuuY = concerns,
             HanhDongDeXuat = actions,
@@ -320,17 +407,30 @@ public sealed class CreditCopilotService : ICreditCopilotService
         public RiskModelPrediction RiskPrediction { get; set; } = new();
     }
 
-    private async Task<List<RiskTrainingRecord>> BuildTrainingRecordsAsync(CancellationToken cancellationToken)
+    private async Task<List<RiskTrainingRecord>> BuildTrainingRecordsAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
     {
+        var scopedLoanIds = _context.HoSoVays
+            .ScopeToBranch(user)
+            .Select(h => h.MaHoSo);
         var contracts = await _context.HopDongVays
             .AsNoTracking()
+            .Where(c => scopedLoanIds.Contains(c.MaHoSo))
             .Include(c => c.HoSoVay)
             .ThenInclude(h => h!.KhachHang)
             .Include(c => c.HoSoVay)
             .ThenInclude(h => h!.SanPhamVay)
             .ToListAsync(cancellationToken);
-        var appraisals = await _context.ThamDinhTinDungs.AsNoTracking().ToDictionaryAsync(x => x.MaHoSo, cancellationToken);
-        var collateral = await _context.TaiSanDamBaos.AsNoTracking().GroupBy(x => x.MaHoSo).ToDictionaryAsync(g => g.Key, g => g.OrderByDescending(x => x.MaTaiSan).First(), cancellationToken);
+        var appraisals = await _context.ThamDinhTinDungs
+            .AsNoTracking()
+            .ToDictionaryAsync(x => x.MaHoSo, cancellationToken);
+        // Materialize before grouping so the same read-only path works with SQL
+        // Server and the in-memory provider used by fallback tests.
+        var collateralRows = await _context.TaiSanDamBaos
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+        var collateral = collateralRows
+            .GroupBy(x => x.MaHoSo)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.MaTaiSan).First());
 
         return contracts.Select(contract =>
         {

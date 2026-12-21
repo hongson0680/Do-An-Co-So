@@ -78,7 +78,7 @@ export default function Header({ onToggleNavigation, onHome }: HeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90">
+    <header className="qltd-header sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90">
       <div className="flex h-[68px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <button type="button" onClick={onToggleNavigation} className="inline-flex h-10 w-10 items-center justify-center rounded-control border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 lg:hidden" aria-label="Mở điều hướng">

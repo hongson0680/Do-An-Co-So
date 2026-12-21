@@ -16,15 +16,31 @@ public sealed class RiskTrainingRecord
     public bool IsDefault { get; init; }
 }
 
+public sealed class RiskModelEvaluation
+{
+    public int ValidationSamples { get; init; }
+    public decimal ValidationAccuracy { get; init; }
+    public decimal Precision { get; init; }
+    public decimal Recall { get; init; }
+    public decimal F1Score { get; init; }
+    public int TruePositive { get; init; }
+    public int TrueNegative { get; init; }
+    public int FalsePositive { get; init; }
+    public int FalseNegative { get; init; }
+    public string DataBalanceStatus { get; init; } = "UNKNOWN";
+    public string ModelStatus { get; init; } = "INSUFFICIENT_DATA";
+}
+
 public sealed class RiskModelTrainingReport
 {
     public bool Available { get; init; }
     public string ModelType { get; init; } = "LOGISTIC_REGRESSION_FROM_HISTORY";
-    public string ModelVersion { get; init; } = "v1";
+    public string ModelVersion { get; init; } = "risk-logistic-v2";
     public int TrainingSamples { get; init; }
     public int PositiveSamples { get; init; }
     public int NegativeSamples { get; init; }
     public decimal Accuracy { get; init; }
+    public RiskModelEvaluation Evaluation { get; init; } = new();
     public string Message { get; init; } = string.Empty;
 }
 
@@ -32,7 +48,7 @@ public sealed class RiskModelPrediction
 {
     public bool Available { get; init; }
     public string ModelType { get; init; } = "LOGISTIC_REGRESSION_FROM_HISTORY";
-    public string ModelVersion { get; init; } = "v1";
+    public string ModelVersion { get; init; } = "risk-logistic-v2";
     public int TrainingSamples { get; init; }
     public int PositiveSamples { get; init; }
     public int NegativeSamples { get; init; }
@@ -41,6 +57,7 @@ public sealed class RiskModelPrediction
     public int Confidence { get; init; }
     public string RiskBand { get; init; } = "CHUA_DU_DU_LIEU";
     public decimal TrainingAccuracy { get; init; }
+    public RiskModelEvaluation Evaluation { get; init; } = new();
     public string TrainingLabelDefinition { get; init; } = "Hợp đồng có trạng thái QUA_HAN/QUA_HAN_30/QUA_HAN_60";
     public List<string> MainRiskFactors { get; init; } = new();
     public List<string> DataLimitations { get; init; } = new();

@@ -39,7 +39,7 @@ export default function ContextStatusBar() {
   }, []);
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 hidden border-t border-slate-200 bg-white/95 px-4 py-2 text-[11px] text-slate-500 shadow-[0_-4px_18px_rgba(5,18,36,0.04)] backdrop-blur lg:block sm:px-6 lg:px-8" role="status" aria-label="Trạng thái không gian vận hành">
+    <div className="qltd-status-bar fixed inset-x-0 bottom-0 z-30 hidden border-t border-slate-200 bg-white/95 px-4 py-2 text-[11px] text-slate-500 shadow-[0_-4px_18px_rgba(5,18,36,0.04)] backdrop-blur lg:block sm:px-6 lg:px-8" role="status" aria-label="Trạng thái không gian vận hành">
       <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
           <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-[#0F766E]">

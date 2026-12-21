@@ -237,12 +237,14 @@ public class DashboardController : ControllerBase
     {
         var data = await _context.HoSoVays
             .Include(h => h.CanBo)
-                .ThenInclude(c => c.ChiNhanh)
+                .ThenInclude(c => c!.ChiNhanh)
             .Select(h => new
             {
-                ChiNhanh = h.CanBo!.ChiNhanh != null
-                    ? h.CanBo.ChiNhanh.TenChiNhanh
-                    : "Chưa phân chi nhánh",
+                ChiNhanh = h.CanBo == null
+                    ? "Chưa phân chi nhánh"
+                    : h.CanBo.ChiNhanh == null
+                        ? "Chưa phân chi nhánh"
+                        : h.CanBo.ChiNhanh.TenChiNhanh,
                 TrangThai = h.TrangThai,
                 SoTienDeNghi = h.SoTienDeNghi
             })

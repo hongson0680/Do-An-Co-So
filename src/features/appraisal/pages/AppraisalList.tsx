@@ -326,7 +326,7 @@ const AppraisalList = () => {
         >
           <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-2 lg:grid-cols-3">
             {pendingLoans.map((loan) => (
-              <div key={loan.maHoSo} className="rounded-lg border border-[#e3eaf2] bg-white p-4 transition-[border-color,box-shadow] motion-transition hover:border-amber-300">
+              <div key={loan.maHoSo} className="qltd-appraisal-card rounded-lg border border-[#e3eaf2] bg-white p-4 transition-[border-color,box-shadow] motion-transition hover:border-amber-300">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-mono text-xs text-jade-700">{loan.maHoSoHienThi}</p>

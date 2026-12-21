@@ -169,8 +169,8 @@ const NotificationList = () => {
               {notifications.map((n) => (
                 <li
                   key={n.maThongBao}
-                  className={`p-4 transition-colors hover:bg-slate-50 ${
-                    !n.daDoc ? 'bg-jade-50/30' : ''
+                  className={`notification-item p-4 transition-colors hover:bg-slate-50 ${
+                    !n.daDoc ? 'notification-item--unread bg-jade-50/30' : ''
                   }`}
                 >
                   <div className="flex gap-3">

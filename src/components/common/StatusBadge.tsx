@@ -15,5 +15,5 @@ export default function StatusBadge({ status, label, color = 'blue', size = 'md'
   };
   const styles = colors[color] || colors.blue;
   const sizes = { sm: 'px-2 py-0.5 text-[11px]', md: 'px-2.5 py-1 text-xs' };
-  return <span className={`inline-flex items-center gap-1.5 rounded border font-medium ${styles.chip} ${sizes[size]}`}><span className={`h-1.5 w-1.5 rounded-full ${styles.dot}`} aria-hidden="true" />{label || status}</span>;
+  return <span className={`qltd-status-badge inline-flex items-center gap-1.5 rounded border font-medium ${styles.chip} ${sizes[size]}`}><span className={`h-1.5 w-1.5 rounded-full ${styles.dot}`} aria-hidden="true" />{label || status}</span>;
 }

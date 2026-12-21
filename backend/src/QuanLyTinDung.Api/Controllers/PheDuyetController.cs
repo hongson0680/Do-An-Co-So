@@ -38,7 +38,9 @@ public class PheDuyetController : ControllerBase
     [HttpGet("ho-so/{hoSoId}")]
     public async Task<ActionResult<PheDuyetDto>> GetByHoSo(long hoSoId)
     {
+        var scopedLoanIds = _context.HoSoVays.ScopedLoanIds(User);
         var pd = await _context.PheDuYets
+            .Where(p => scopedLoanIds.Contains(p.MaHoSo))
             .FirstOrDefaultAsync(p => p.MaHoSo == hoSoId);
 
         if (pd == null) return NotFound();
@@ -116,6 +118,7 @@ public class PheDuyetController : ControllerBase
     private async Task<(HoSoVay? HoSo, ApprovalAdvisorInput? Input)> BuildAdvisorInputAsync(long hoSoId)
     {
         var hoSo = await _context.HoSoVays
+            .ScopeToBranch(User)
             .Include(h => h.SanPhamVay)
             .Include(h => h.KhachHang)
             .FirstOrDefaultAsync(h => h.MaHoSo == hoSoId);
@@ -214,6 +217,12 @@ public class PheDuyetController : ControllerBase
                 message = $"Hạn mức phê duyệt của {User.CurrentRole()} là {cap!.Value:N0}đ. Hồ sơ {dto.SoTienDuocDuyet:N0}đ vượt hạn mức → cần cấp phê duyệt cao hơn."
             });
         }
+
+        var scopedLoan = await _context.HoSoVays
+            .ScopeToBranch(User)
+            .FirstOrDefaultAsync(h => h.MaHoSo == dto.MaHoSo);
+        if (scopedLoan == null)
+            return NotFound(new { message = "Không tìm thấy hồ sơ vay." });
 
         var userId = long.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
         var ngayPheDuyet = DateTime.Now;

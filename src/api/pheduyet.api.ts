@@ -34,6 +34,18 @@ export interface AdvisorCheck {
 /** Khuyến nghị tổng hợp của trợ lý quyết định tín dụng. */
 export type AdvisorVerdict = 'DUYET' | 'XEM_XET' | 'TU_CHOI';
 
+export interface DecisionAssurance {
+  trangThai: 'DAT_KIEM_SOAT' | 'CAN_XEM_XET' | 'KHONG_NHAT_QUAN' | 'CHUA_DU_DU_LIEU';
+  nhan: string;
+  mucDo: 'LOW' | 'MEDIUM' | 'HIGH';
+  coTheChotQuyetDinh: boolean;
+  canEscalate: boolean;
+  viPham: string[];
+  khoangTrongBangChung: string[];
+  cauHoiCanLamRo: string[];
+  nguonKiemTra: string;
+}
+
 export interface ApprovalAdvisor {
   khangKhuyenDinh: AdvisorVerdict;
   diemTinDong: number;
@@ -41,6 +53,7 @@ export interface ApprovalAdvisor {
   laiSuatDeNghi?: number;
   tomTat: string;
   kiemTra: AdvisorCheck[];
+  decisionAssurance: DecisionAssurance;
 }
 
 export interface ApprovalScenarioRequest {
@@ -88,10 +101,26 @@ export interface CreditCopilotSource {
   moTa: string;
 }
 
+export interface CreditAnalysisMetadata {
+  source: string;
+  provider: string;
+  modelVersion: string;
+  ruleVersion: string;
+  promptVersion: string;
+  isReadOnly: boolean;
+  requiresHumanReview: boolean;
+  fallbackUsed: boolean;
+  fallbackReason?: string | null;
+  processingTimeMs?: number | null;
+  limitations: string[];
+}
+
 export interface CreditCopilotResult {
   maHoSoHienThi: string;
   nguonPhanTich: 'GEMINI_HYBRID' | 'RULE_ENGINE_FALLBACK';
   aiEnabled: boolean;
+  metadata: CreditAnalysisMetadata;
+  decisionAssurance: DecisionAssurance;
   tomTat: string;
   ketLuanRule: AdvisorVerdict;
   diemTinCay: number;
@@ -106,6 +135,20 @@ export interface CreditCopilotResult {
   generatedAt: string;
 }
 
+export interface RiskModelEvaluation {
+  validationSamples: number;
+  validationAccuracy: number;
+  precision: number;
+  recall: number;
+  f1Score: number;
+  truePositive: number;
+  trueNegative: number;
+  falsePositive: number;
+  falseNegative: number;
+  dataBalanceStatus: string;
+  modelStatus: string;
+}
+
 export interface RiskModelPrediction {
   available: boolean;
   modelType: string;
@@ -118,6 +161,7 @@ export interface RiskModelPrediction {
   confidence: number;
   riskBand: string;
   trainingAccuracy: number;
+  evaluation: RiskModelEvaluation;
   trainingLabelDefinition: string;
   mainRiskFactors: string[];
   dataLimitations: string[];

@@ -30,12 +30,19 @@ public sealed class RiskScoringModelServiceTests
     }
 
     [Fact]
-    public void TrainAndPredict_ReturnsProbabilityAndFactors()
+    public void TrainAndPredict_ReturnsProbabilityFactorsAndEvaluationMetrics()
     {
         var result = _service.Train(BuildRecords(20, 10));
 
         Assert.True(result.Available);
         Assert.NotNull(result.Model);
+        Assert.True(result.Evaluation.ValidationSamples > 0);
+        Assert.InRange(result.Evaluation.ValidationAccuracy, 0m, 1m);
+        Assert.InRange(result.Evaluation.Precision, 0m, 1m);
+        Assert.InRange(result.Evaluation.Recall, 0m, 1m);
+        Assert.InRange(result.Evaluation.F1Score, 0m, 1m);
+        Assert.Equal("ACCEPTABLE", result.Evaluation.DataBalanceStatus);
+
         var prediction = _service.Predict(result.Model!, new RiskTrainingRecord
         {
             RiskScore = 85,
@@ -50,7 +57,18 @@ public sealed class RiskScoringModelServiceTests
         Assert.True(prediction.Available);
         Assert.InRange(prediction.ProbabilityOfDefault, 0m, 1m);
         Assert.InRange(prediction.DefaultRiskScore, 0, 100);
+        Assert.Equal(result.Evaluation.F1Score, prediction.Evaluation.F1Score);
         Assert.Contains("DTI cao", prediction.MainRiskFactors);
+    }
+
+    [Fact]
+    public void Train_ReportsImbalancedDataAndNeedsReview()
+    {
+        var result = _service.Train(BuildRecords(20, 3));
+
+        Assert.True(result.Available);
+        Assert.Equal("IMBALANCED", result.Evaluation.DataBalanceStatus);
+        Assert.Equal("NEEDS_REVIEW", result.Evaluation.ModelStatus);
     }
 
     private static List<RiskTrainingRecord> BuildRecords(int count, int positiveCount)

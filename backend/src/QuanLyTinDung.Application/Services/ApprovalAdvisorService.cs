@@ -357,7 +357,66 @@ public class ApprovalAdvisorService : IApprovalAdvisorService
             SoTienDeNghiDuyet = khuyenNghi == "TU_CHOI" ? 0 : input.SoTienDeNghi,
             LaiSuatDeNghi = input.LaiSuatSanPham.HasValue ? input.LaiSuatSanPham * 100m : null,
             TomTat = tomTat,
-            KiemTra = checks
+            KiemTra = checks,
+            DecisionAssurance = BuildDecisionAssurance(input, checks, khuyenNghi)
+        };
+    }
+
+    private static DecisionAssuranceResult BuildDecisionAssurance(
+        ApprovalAdvisorInput input,
+        IReadOnlyCollection<ApprovalAdvisorCheck> checks,
+        string verdict)
+    {
+        var failures = checks.Where(c => c.TrangThai == Fail).ToList();
+        var warnings = checks.Where(c => c.TrangThai == Warn).ToList();
+        var gaps = new List<string>();
+
+        if (input.DaThamDinh != true) gaps.Add("Chưa có kết quả thẩm định tín dụng.");
+        if (!input.DiemRuiRo.HasValue) gaps.Add("Chưa có điểm rủi ro.");
+        if (!input.TyLeNoThuNhap.HasValue) gaps.Add("Chưa có tỷ lệ nợ/thu nhập (DTI).");
+        if (input.YeuCauTaiSanBaoDam && input.CoTaiSanBaoDam != true)
+            gaps.Add("Sản phẩm yêu cầu tài sản bảo đảm nhưng hồ sơ chưa có dữ liệu tài sản.");
+
+        var policyViolations = failures
+            .Where(c => c.Ma is "DTI" or "LTV" or "HAN_MUC" or "KY_HAN" or "TAI_SAN_BAO_DAM")
+            .Select(c => c.ChiTiet)
+            .ToList();
+        var inconsistency = failures.Count > 0 && verdict == "DUYET";
+        var status = gaps.Count > 0
+            ? "CHUA_DU_DU_LIEU"
+            : inconsistency
+                ? "KHONG_NHAT_QUAN"
+                : failures.Count > 0
+                    ? "KHONG_NHAT_QUAN"
+                    : warnings.Count > 0
+                        ? "CAN_XEM_XET"
+                        : "DAT_KIEM_SOAT";
+
+        var questions = new List<string>();
+        if (policyViolations.Count > 0) questions.Add("Căn cứ nào cho phép xử lý ngoại lệ chính sách này?");
+        if (input.TyLeNoThuNhap is >= TyLeNoThuNhapCanhBao)
+            questions.Add("Nguồn thu nhập và khả năng trả nợ đã được xác minh đầy đủ chưa?");
+        if (input.CoTaiSanBaoDam == true && input.TyLeVayGiaTriTS is >= LtvCanhBao)
+            questions.Add("Có cần bổ sung tài sản bảo đảm hoặc giảm số tiền vay không?");
+        if (gaps.Count > 0) questions.Add("Có thể bổ sung bằng chứng còn thiếu trước khi chốt quyết định không?");
+
+        var canClose = status == "DAT_KIEM_SOAT";
+        return new DecisionAssuranceResult
+        {
+            TrangThai = status,
+            Nhan = status switch
+            {
+                "DAT_KIEM_SOAT" => "Đạt kiểm soát",
+                "CAN_XEM_XET" => "Cần xem xét",
+                "KHONG_NHAT_QUAN" => "Không nhất quán",
+                _ => "Chưa đủ dữ liệu"
+            },
+            MucDo = status == "DAT_KIEM_SOAT" ? "LOW" : status == "CAN_XEM_XET" ? "MEDIUM" : "HIGH",
+            CoTheChotQuyetDinh = canClose,
+            CanEscalate = failures.Any(c => c.Ma == "HAN_MUC") || inconsistency,
+            ViPham = policyViolations,
+            KhoangTrongBangChung = gaps,
+            CauHoiCanLamRo = questions
         };
     }
 

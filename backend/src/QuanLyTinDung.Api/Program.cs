@@ -39,6 +39,8 @@ builder.Services.AddSingleton<IPortfolioStressTestingService, PortfolioStressTes
 builder.Services.AddSingleton<ICreditPolicyLabService, CreditPolicyLabService>();
 builder.Services.AddSingleton<IRiskScoringModelService, RiskScoringModelService>();
 builder.Services.AddSingleton<QuanLyTinDung.Api.Services.ICreditExplanationProvider, QuanLyTinDung.Api.Services.GeminiCreditExplanationProvider>();
+builder.Services.AddSingleton<QuanLyTinDung.Api.Services.IAiGovernanceTelemetry, QuanLyTinDung.Api.Services.AiGovernanceTelemetry>();
+builder.Services.AddScoped<QuanLyTinDung.Api.Services.ICreditEvidenceContextService, QuanLyTinDung.Api.Services.CreditEvidenceContextService>();
 builder.Services.AddScoped<QuanLyTinDung.Api.Services.ICreditCopilotService, QuanLyTinDung.Api.Services.CreditCopilotService>();
 builder.Services.AddScoped<QuanLyTinDung.Api.Services.ICreditFileIntegrityService, QuanLyTinDung.Api.Services.CreditFileIntegrityService>();
 
@@ -294,3 +296,6 @@ app.MapControllers();
 
 app.Run();
 return 0;
+
+// Exposed for WebApplicationFactory-based HTTP integration tests.
+public partial class Program { }

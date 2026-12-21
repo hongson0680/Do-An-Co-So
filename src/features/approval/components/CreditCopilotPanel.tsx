@@ -20,7 +20,7 @@ const CreditCopilotPanel = ({ result, loading, error, onAnalyze }: Props) => {
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <section className="rounded-panel border border-violet-200 bg-gradient-to-br from-violet-50 via-white to-jade-50/50 p-5 shadow-sm">
+    <section className="credit-copilot-panel rounded-panel border border-violet-200 bg-gradient-to-br from-violet-50 via-white to-jade-50/50 p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-violet-600 text-white shadow-sm">
@@ -46,9 +46,21 @@ const CreditCopilotPanel = ({ result, loading, error, onAnalyze }: Props) => {
             <span className="rounded-full bg-violet-100 px-2.5 py-1 text-violet-800">{result.aiEnabled ? 'Gemini + Rule Engine' : 'Rule Engine fallback'}</span>
             <span className="rounded-full bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">Kết luận nghiệp vụ: {result.ketLuanRule}</span>
             <span className="rounded-full bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">Độ tin cậy {result.diemTinCay}%</span>
+            <span className="rounded-full bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">
+              {result.metadata.provider} · {result.metadata.isReadOnly ? 'Chỉ đọc' : 'Có tác động'}
+            </span>
+            <span className={`rounded-full px-2.5 py-1 ring-1 ${result.metadata.fallbackUsed ? 'bg-amber-50 text-amber-800 ring-amber-200' : 'bg-emerald-50 text-emerald-800 ring-emerald-200'}`}>
+              {result.metadata.fallbackUsed ? 'Fallback nội bộ' : 'Gemini hoạt động'}
+            </span>
           </div>
+          <p className="text-[11px] text-slate-500">
+            {result.metadata.requiresHumanReview ? 'Bắt buộc người dùng xem xét trước khi quyết định.' : 'Không yêu cầu người dùng xem xét.'}
+            {' '}Model: {result.metadata.modelVersion} · Rule: {result.metadata.ruleVersion}
+            {result.metadata.processingTimeMs != null && ` · ${result.metadata.processingTimeMs} ms`}.
+          </p>
+          {result.metadata.fallbackReason && <p className="text-[11px] text-amber-700">Lý do fallback: {result.metadata.fallbackReason}</p>}
 
-          <div className="rounded-control border border-violet-200 bg-white/80 p-4">
+          <div className="credit-copilot-summary rounded-control border border-violet-200 bg-white/80 p-4">
             <p className="text-sm leading-6 text-slate-800">{result.tomTat}</p>
           </div>
 
@@ -59,6 +71,7 @@ const CreditCopilotPanel = ({ result, loading, error, onAnalyze }: Props) => {
             </div>
             <p className="mt-2 text-xs leading-5 text-sky-950">{result.moHinhRuiRo.available ? `Xác suất quá hạn: ${(result.moHinhRuiRo.probabilityOfDefault * 100).toFixed(1)}% · Điểm mô hình: ${result.moHinhRuiRo.defaultRiskScore}/100 · Độ chính xác huấn luyện: ${(result.moHinhRuiRo.trainingAccuracy * 100).toFixed(1)}%` : result.moHinhRuiRo.message}</p>
             {result.moHinhRuiRo.available && <p className="mt-1 text-[11px] text-sky-800">Huấn luyện từ {result.moHinhRuiRo.trainingSamples} mẫu lịch sử ({result.moHinhRuiRo.positiveSamples} mẫu quá hạn, {result.moHinhRuiRo.negativeSamples} mẫu không quá hạn).</p>}
+            {result.moHinhRuiRo.available && <p className="mt-1 text-[11px] text-sky-800">Validation: {(result.moHinhRuiRo.evaluation.validationAccuracy * 100).toFixed(1)}% accuracy · Precision {(result.moHinhRuiRo.evaluation.precision * 100).toFixed(1)}% · Recall {(result.moHinhRuiRo.evaluation.recall * 100).toFixed(1)}% · F1 {(result.moHinhRuiRo.evaluation.f1Score * 100).toFixed(1)}% · {result.moHinhRuiRo.evaluation.dataBalanceStatus}</p>}
             {result.moHinhRuiRo.mainRiskFactors.length > 0 && <p className="mt-2 text-[11px] text-sky-900"><strong>Yếu tố chính:</strong> {result.moHinhRuiRo.mainRiskFactors.join(' · ')}</p>}
           </div>
 
@@ -71,7 +84,7 @@ const CreditCopilotPanel = ({ result, loading, error, onAnalyze }: Props) => {
           {result.khoangTrongDuLieu.length > 0 && <div className="rounded-control border border-amber-200 bg-amber-50/70 p-3"><p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Khoảng trống dữ liệu</p><ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-amber-900">{result.khoangTrongDuLieu.map((gap) => <li key={gap}>{gap}</li>)}</ul></div>}
 
           <button type="button" onClick={() => setExpanded((value) => !value)} className="text-xs font-semibold text-violet-700 hover:text-violet-900">{expanded ? 'Ẩn căn cứ và kiểm tra' : 'Xem căn cứ dữ liệu và kiểm tra rule'}</button>
-          {expanded && <div className="space-y-3 rounded-control border border-slate-200 bg-white/70 p-3"><div><p className="flex items-center gap-2 text-xs font-semibold text-slate-800"><Database size={14} /> Nguồn dữ liệu</p><ul className="mt-2 space-y-1 text-[11px] leading-5 text-slate-600">{result.nguonDuLieu.map((source) => <li key={source.loai}><strong>{source.loai}:</strong> {source.moTa}</li>)}</ul></div><div><p className="text-xs font-semibold text-slate-800">Kiểm tra quyết định</p><ul className="mt-2 space-y-1">{result.kiemTraQuyTac.map((check) => <li key={check.ma} className="flex items-start gap-2 text-[11px] leading-5 text-slate-600">{statusIcon(check.trangThai)}<span><strong>{check.nhan}:</strong> {check.chiTiet}</span></li>)}</ul></div><p className="text-[11px] text-slate-400">Sinh lúc {formatDate(result.generatedAt)} · {result.maHoSoHienThi}</p></div>}
+          {expanded && <div className="credit-copilot-evidence space-y-3 rounded-control border border-slate-200 bg-white/70 p-3"><div><p className="flex items-center gap-2 text-xs font-semibold text-slate-800"><Database size={14} /> Nguồn dữ liệu</p><ul className="mt-2 space-y-1 text-[11px] leading-5 text-slate-600">{result.nguonDuLieu.map((source) => <li key={source.loai}><strong>{source.loai}:</strong> {source.moTa}</li>)}</ul></div><div><p className="text-xs font-semibold text-slate-800">Kiểm tra quyết định</p><ul className="mt-2 space-y-1">{result.kiemTraQuyTac.map((check) => <li key={check.ma} className="flex items-start gap-2 text-[11px] leading-5 text-slate-600">{statusIcon(check.trangThai)}<span><strong>{check.nhan}:</strong> {check.chiTiet}</span></li>)}</ul></div><p className="text-[11px] text-slate-400">Sinh lúc {formatDate(result.generatedAt)} · {result.maHoSoHienThi}</p></div>}
 
           <div className="rounded-control border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900"><strong>Lưu ý:</strong> AI chỉ hỗ trợ diễn giải. Rule engine là nguồn sự thật cho ngưỡng nghiệp vụ; phê duyệt viên chịu trách nhiệm quyết định cuối cùng. Không có dữ liệu nào bị thay đổi.</div>
         </div>

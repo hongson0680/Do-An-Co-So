@@ -25,7 +25,7 @@ public sealed class CreditFileIntegrityController : ControllerBase
     [HttpGet("ho-so/{hoSoId:long}/analysis")]
     public async Task<ActionResult<CreditFileIntegrityResult>> Analyze(long hoSoId, CancellationToken cancellationToken)
     {
-        var result = await _integrity.AnalyzeAsync(hoSoId, cancellationToken);
+        var result = await _integrity.AnalyzeAsync(User, hoSoId, cancellationToken);
         return result == null
             ? NotFound(new { message = "Không tìm thấy hồ sơ vay." })
             : Ok(result);

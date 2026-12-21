@@ -6,6 +6,7 @@ using QuanLyTinDung.Application.Services;
 using QuanLyTinDung.Domain.Entities;
 using QuanLyTinDung.Infrastructure.Data;
 using QuanLyTinDung.Api.Extensions;
+using QuanLyTinDung.Api.Helpers;
 
 namespace QuanLyTinDung.Api.Controllers;
 
@@ -82,7 +83,8 @@ public class KhachHangController : ControllerBase
         [FromQuery] string? search = null,
         [FromQuery] string? loaiKhachHang = null)
     {
-        var query = _context.KhachHangs.AsQueryable();
+        var query = _context.KhachHangs
+            .ScopeCustomersToBranch(User);
 
         // Guard: pageNumber/pageSize <= 0 làm Skip/Take âm → 500
         pageNumber = Math.Max(1, pageNumber);
@@ -135,7 +137,9 @@ public class KhachHangController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<KhachHangDto>> GetById(long id)
     {
-        var kh = await _context.KhachHangs.FindAsync(id);
+        var kh = await _context.KhachHangs
+            .ScopeCustomersToBranch(User)
+            .FirstOrDefaultAsync(k => k.MaKhachHang == id);
         if (kh == null) return NotFound();
 
         return Ok(new KhachHangDto
@@ -226,7 +230,9 @@ public class KhachHangController : ControllerBase
             });
         }
 
-        var kh = await _context.KhachHangs.FindAsync(id);
+        var kh = await _context.KhachHangs
+            .ScopeCustomersToBranch(User)
+            .FirstOrDefaultAsync(k => k.MaKhachHang == id);
         if (kh == null) return NotFound();
 
         // Lưu giá trị cũ để log
@@ -275,7 +281,9 @@ public class KhachHangController : ControllerBase
     [Authorize(Roles = QuanLyTinDung.Api.Authorization.Roles.AdminOnly)]
     public async Task<ActionResult> Delete(long id)
     {
-        var kh = await _context.KhachHangs.FindAsync(id);
+        var kh = await _context.KhachHangs
+            .ScopeCustomersToBranch(User)
+            .FirstOrDefaultAsync(k => k.MaKhachHang == id);
         if (kh == null) return NotFound();
 
         var thongTin = $"{kh.HoTen} - {kh.SoGiayTo}";

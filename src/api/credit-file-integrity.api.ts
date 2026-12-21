@@ -26,6 +26,18 @@ export interface IntegrityDocument {
   duongDanHopLe: boolean;
 }
 
+export interface DecisionAssuranceResult {
+  trangThai: 'DAT_KIEM_SOAT' | 'CAN_XEM_XET' | 'KHONG_NHAT_QUAN' | 'CHUA_DU_DU_LIEU';
+  nhan: string;
+  mucDo: 'LOW' | 'MEDIUM' | 'HIGH';
+  coTheChotQuyetDinh: boolean;
+  canEscalate: boolean;
+  viPham: string[];
+  khoangTrongBangChung: string[];
+  cauHoiCanLamRo: string[];
+  nguonKiemTra: string;
+}
+
 export interface CreditFileIntegrityResult {
   maHoSo: number;
   maHoSoHienThi: string;
@@ -34,6 +46,20 @@ export interface CreditFileIntegrityResult {
   trangThai: string;
   nguonPhanTich: 'GEMINI_HYBRID' | 'RULE_ENGINE_FALLBACK';
   geminiEnabled: boolean;
+  metadata: {
+    source: string;
+    provider: string;
+    modelVersion: string;
+    ruleVersion: string;
+    promptVersion: string;
+    isReadOnly: boolean;
+    requiresHumanReview: boolean;
+    fallbackUsed: boolean;
+    fallbackReason?: string | null;
+    processingTimeMs?: number | null;
+    limitations: string[];
+  };
+  decisionAssurance: DecisionAssuranceResult;
   canNguoiDungXemXet: boolean;
   tomTat: string;
   kiemTra: IntegrityCheck[];

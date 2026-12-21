@@ -138,7 +138,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
         {label && (
           <label
             htmlFor={selectId}
-            className="mb-1.5 block text-xs font-semibold text-slate-700"
+            className="qltd-input-label mb-1.5 block text-xs font-semibold text-slate-700"
           >
             {label}
           </label>

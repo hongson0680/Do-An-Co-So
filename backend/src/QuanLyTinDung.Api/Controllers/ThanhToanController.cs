@@ -6,6 +6,7 @@ using QuanLyTinDung.Application.Services;
 using QuanLyTinDung.Domain.Entities;
 using QuanLyTinDung.Infrastructure.Data;
 using QuanLyTinDung.Api.Extensions;
+using QuanLyTinDung.Api.Helpers;
 
 namespace QuanLyTinDung.Api.Controllers;
 
@@ -33,6 +34,10 @@ public class ThanhToanController : ControllerBase
         [FromQuery] int pageSize = 10)
     {
         var query = _context.ThanhToans
+            .Where(t => _context.HoSoVays
+                .ScopeToBranch(User)
+                .Select(h => h.MaHoSo)
+                .Contains(t.MaHoSo))
             .Include(t => t.HopDongVay)
             .Include(t => t.HoSoVay)
             .AsQueryable();
@@ -78,10 +83,11 @@ public class ThanhToanController : ControllerBase
     [HttpGet("hop-dong/{hopDongId}")]
     public async Task<ActionResult<List<ThanhToanDto>>> GetByHopDong(long hopDongId)
     {
+        var scopedLoanIds = _context.HoSoVays.ScopedLoanIds(User);
         var items = await _context.ThanhToans
             .Include(t => t.HopDongVay)
             .Include(t => t.HoSoVay)
-            .Where(t => t.MaHopDong == hopDongId)
+            .Where(t => scopedLoanIds.Contains(t.MaHoSo) && t.MaHopDong == hopDongId)
             .OrderByDescending(t => t.NgayThanhToan)
             .Select(t => new ThanhToanDto
             {
@@ -124,8 +130,10 @@ public class ThanhToanController : ControllerBase
         }
 
         // 2. Kiểm tra FK tồn tại
+        var scopedLoanIdsForPayment = _context.HoSoVays.ScopedLoanIds(User);
         var lichTraNo = await _context.LichTraNos
             .Include(l => l.HopDongVay)
+            .Where(l => l.HopDongVay != null && scopedLoanIdsForPayment.Contains(l.HopDongVay.MaHoSo))
             .FirstOrDefaultAsync(l => l.MaLichTraNo == dto.MaLichTraNo);
         if (lichTraNo == null)
         {
