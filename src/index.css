@@ -284,9 +284,16 @@ textarea {
 }
 
 /* Neutral utility overrides keep existing feature screens readable in dark mode. */
-:root[data-theme='dark'] .bg-paper,
-:root[data-theme='dark'] .bg-surface {
+:root[data-theme='dark'] .bg-paper {
   background-color: var(--color-paper) !important;
+}
+
+:root[data-theme='dark'] .bg-surface {
+  background-color: var(--color-surface) !important;
+}
+
+:root[data-theme='dark'] .qltd-fullscreen-loading {
+  background-color: rgba(17, 17, 17, 0.78) !important;
 }
 
 :root[data-theme='dark'] .bg-white,

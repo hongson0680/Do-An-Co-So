@@ -39,6 +39,7 @@ builder.Services.AddSingleton<IPortfolioStressTestingService, PortfolioStressTes
 builder.Services.AddSingleton<ICreditPolicyLabService, CreditPolicyLabService>();
 builder.Services.AddSingleton<IRiskScoringModelService, RiskScoringModelService>();
 builder.Services.AddSingleton<QuanLyTinDung.Api.Services.ICreditExplanationProvider, QuanLyTinDung.Api.Services.GeminiCreditExplanationProvider>();
+builder.Services.AddSingleton<QuanLyTinDung.Api.Services.IPortfolioStressRiskBriefService, QuanLyTinDung.Api.Services.PortfolioStressRiskBriefService>();
 builder.Services.AddSingleton<QuanLyTinDung.Api.Services.IAiGovernanceTelemetry, QuanLyTinDung.Api.Services.AiGovernanceTelemetry>();
 builder.Services.AddScoped<QuanLyTinDung.Api.Services.ICreditEvidenceContextService, QuanLyTinDung.Api.Services.CreditEvidenceContextService>();
 builder.Services.AddScoped<QuanLyTinDung.Api.Services.ICreditCopilotService, QuanLyTinDung.Api.Services.CreditCopilotService>();

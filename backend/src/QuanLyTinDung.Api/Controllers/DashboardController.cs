@@ -5,6 +5,7 @@ using QuanLyTinDung.Application.DTOs;
 using QuanLyTinDung.Infrastructure.Data;
 using QuanLyTinDung.Api.Helpers;
 using QuanLyTinDung.Api.Authorization;
+using QuanLyTinDung.Api.Services;
 using QuanLyTinDung.Application.Services;
 using QuanLyTinDung.Domain.Entities;
 
@@ -18,12 +19,18 @@ public class DashboardController : ControllerBase
     private readonly AppDbContext _context;
     private readonly IPortfolioStressTestingService _stressTesting;
     private readonly ICreditPolicyLabService _policyLab;
+    private readonly IPortfolioStressRiskBriefService _stressRiskBrief;
 
-    public DashboardController(AppDbContext context, IPortfolioStressTestingService stressTesting, ICreditPolicyLabService policyLab)
+    public DashboardController(
+        AppDbContext context,
+        IPortfolioStressTestingService stressTesting,
+        ICreditPolicyLabService policyLab,
+        IPortfolioStressRiskBriefService stressRiskBrief)
     {
         _context = context;
         _stressTesting = stressTesting;
         _policyLab = policyLab;
+        _stressRiskBrief = stressRiskBrief;
     }
 
     /// <summary>
@@ -328,6 +335,69 @@ public class DashboardController : ControllerBase
             }).ToList();
 
             return Ok(_stressTesting.Analyze(request, inputs));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Tạo bản tóm tắt quản trị từ kết quả stress test đã được backend tính.
+    /// Gemini chỉ diễn giải, không tính lại và không ghi dữ liệu nghiệp vụ.
+    /// </summary>
+    [HttpPost("portfolio-stress-brief")]
+    [Authorize(Roles = Roles.PortfolioAnalysts)]
+    public async Task<ActionResult<PortfolioStressRiskBriefResult>> GeneratePortfolioStressBrief(
+        [FromBody] PortfolioStressRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request.MucDoPhanTram <= 0 || request.MucDoPhanTram > 80)
+            return BadRequest(new { message = "Mức độ mô phỏng phải lớn hơn 0% và không vượt quá 80%." });
+
+        try
+        {
+            var branchUserIds = await GetBranchUserIdsAsync();
+            IQueryable<HoSoVay> query = _context.HoSoVays
+                .AsNoTracking()
+                .Where(h => h.HopDongVay != null)
+                .Include(h => h.KhachHang)
+                .Include(h => h.CanBo).ThenInclude(c => c!.ChiNhanh)
+                .Include(h => h.SanPhamVay)
+                .Include(h => h.ThamDinhTinDung)
+                .Include(h => h.HopDongVay);
+
+            if (branchUserIds != null)
+                query = query.Where(h => branchUserIds.Contains(h.MaCanBo));
+
+            var loans = await query.ToListAsync(cancellationToken);
+            var loanIds = loans.Select(h => h.MaHoSo).ToArray();
+            var collateralValues = await _context.TaiSanDamBaos
+                .AsNoTracking()
+                .Where(t => loanIds.Contains(t.MaHoSo))
+                .GroupBy(t => t.MaHoSo)
+                .Select(g => new { MaHoSo = g.Key, GiaTri = g.Sum(t => t.GiaTriUocTinh) })
+                .ToDictionaryAsync(x => x.MaHoSo, x => x.GiaTri, cancellationToken);
+
+            var inputs = loans.Select(h => new PortfolioStressInput
+            {
+                MaHoSo = h.MaHoSo,
+                MaHoSoHienThi = h.MaHoSoHienThi,
+                TenKhachHang = h.KhachHang?.HoTen ?? string.Empty,
+                ChiNhanh = h.CanBo?.ChiNhanh?.TenChiNhanh ?? "Chưa phân chi nhánh",
+                SoTien = h.HopDongVay?.TienGoc ?? h.SoTienDeNghi,
+                KyHanThang = h.HopDongVay == null
+                    ? h.KyHanThang
+                    : Math.Max(1, (h.HopDongVay.NgayDaoHan.Year - h.HopDongVay.NgayBatDau.Year) * 12 + h.HopDongVay.NgayDaoHan.Month - h.HopDongVay.NgayBatDau.Month),
+                LaiSuatNam = h.HopDongVay?.LaiSuat ?? h.SanPhamVay?.LaiSuat,
+                ThuNhapThang = h.ThamDinhTinDung?.ThuNhapXacMinh,
+                ChiPhiThang = h.ThamDinhTinDung?.ChiPhiHangThang,
+                GiaTriTaiSan = collateralValues.TryGetValue(h.MaHoSo, out var collateral) ? collateral : null,
+                TrangThai = h.TrangThai
+            }).ToList();
+
+            var result = _stressTesting.Analyze(request, inputs);
+            return Ok(await _stressRiskBrief.GenerateAsync(result, cancellationToken));
         }
         catch (ArgumentException ex)
         {

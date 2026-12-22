@@ -143,7 +143,7 @@ export default function CreditFileIntegrityPanel({ result, loading, error, onAna
 
             <div className="border-t border-slate-200 pt-4 dark:border-slate-700">
               <p className="text-xs text-slate-500 dark:text-slate-400">Nguồn: hồ sơ vay, metadata tài liệu và rule engine. Gemini không được gửi nội dung file và không có quyền ghi dữ liệu.</p>
-              <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">{result.metadata.fallbackUsed ? 'Đang dùng fallback nội bộ' : 'Gemini đã diễn giải'} · {result.metadata.processingTimeMs ?? 0} ms · Rule {result.metadata.ruleVersion}</p>
+              <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">{result.metadata.fallbackUsed ? (result.metadata.fallbackReason || 'Đang dùng fallback nội bộ') : 'Gemini đã diễn giải'} · {result.metadata.processingTimeMs ?? 0} ms · Rule {result.metadata.ruleVersion}</p>
             </div>
           </div>
         )}

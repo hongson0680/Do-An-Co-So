@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Activity,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -13,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { hoSoVayApi, HoSoVay } from '../../../api/hosovay.api';
+import { aiGovernanceApi, AiGovernanceSnapshot } from '../../../api/ai-governance.api';
 import { thamDinhApi, ThamDinhTinDung } from '../../../api/thamdinh.api';
 import { pheDuyetApi, ApprovalAdvisor, ApprovalScenarioRequest, ApprovalScenarioSnapshot } from '../../../api/pheduyet.api';
 import ApprovalAdvisorPanel from '../components/ApprovalAdvisorPanel';
@@ -60,6 +62,7 @@ const ApprovalList = () => {
   const [copilot, setCopilot] = useState<import('../../../api/pheduyet.api').CreditCopilotResult | null>(null);
   const [copilotLoading, setCopilotLoading] = useState(false);
   const [copilotError, setCopilotError] = useState('');
+  const [governance, setGovernance] = useState<AiGovernanceSnapshot | null>(null);
   const [scenarioOpen, setScenarioOpen] = useState(false);
   const [scenarioSnapshot, setScenarioSnapshot] = useState<ApprovalScenarioSnapshot | null>(null);
   const [scenarioLoading, setScenarioLoading] = useState(false);
@@ -95,8 +98,18 @@ const ApprovalList = () => {
     }
   };
 
+  const refreshGovernance = async () => {
+    try {
+      const response = await aiGovernanceApi.getSnapshot();
+      setGovernance(response.data);
+    } catch {
+      setGovernance(null);
+    }
+  };
+
   useEffect(() => {
     void loadPendingLoans();
+    void refreshGovernance();
   }, []);
 
   const loadAppraisal = async (loan: HoSoVay, openModal = false) => {
@@ -171,6 +184,7 @@ const ApprovalList = () => {
     try {
       const response = await pheDuyetApi.getCreditCopilot(selectedLoan.maHoSo);
       setCopilot(response.data);
+      void refreshGovernance();
     } catch (err: unknown) {
       const responseError = err as { response?: { data?: { message?: string } }; message?: string };
       setCopilotError(responseError.response?.data?.message || responseError.message || 'Không thể phân tích hồ sơ bằng AI.');
@@ -274,6 +288,8 @@ const ApprovalList = () => {
 
   const totalRequested = useMemo(() => loans.reduce((sum, loan) => sum + loan.soTienDeNghi, 0), [loans]);
   const priorityCount = loans.filter((loan) => getAgeInDays(loan.ngayTao) > 3).length;
+  const assurance = advisor?.decisionAssurance;
+  const lineageChecks = advisor?.kiemTra.filter((check) => check.trangThai !== 'PASS') ?? [];
   if (loading && loans.length === 0) return <Loading text="Đang tải hàng chờ phê duyệt..." />;
 
   return (
@@ -324,11 +340,28 @@ const ApprovalList = () => {
 
         <div className="min-w-0">
           {selectedLoan ? (
-            <div key={selectedLoan.maHoSo} className="qltd-panel sticky top-5 overflow-hidden motion-safe:animate-[fade-scale-in_220ms_var(--ease-enter)]">
+            <div key={selectedLoan.maHoSo} className="qltd-panel overflow-hidden motion-safe:animate-[fade-scale-in_220ms_var(--ease-enter)] lg:sticky lg:top-5">
               <div className="border-b border-slate-100 bg-ink px-5 py-5 text-white sm:px-6"><div className="flex items-start justify-between gap-3"><div><p className="font-mono text-xs text-jade-300">{selectedLoan.maHoSoHienThi}</p><h2 className="mt-2 text-lg font-semibold tracking-tight">Decision brief</h2><p className="mt-1 text-sm text-slate-300">{selectedLoan.tenKhachHang}</p></div><StatusBadge status={selectedLoan.trangThai} label="Chờ duyệt" color="yellow" size="sm" /></div><p className="mt-6 text-3xl font-semibold tracking-tight tabular-nums">{formatCurrency(selectedLoan.soTienDeNghi)}</p><p className="mt-1 text-xs text-slate-400">Số tiền đề nghị · {selectedLoan.kyHanThang} tháng</p></div>
               <div className="space-y-5 p-5 sm:p-6"><div className="grid grid-cols-2 gap-4"><div><p className="text-xs text-slate-400">Sản phẩm vay</p><p className="mt-1 text-sm font-semibold text-slate-900">{selectedLoan.tenSanPham || '—'}</p></div><div><p className="text-xs text-slate-400">Cán bộ xử lý</p><p className="mt-1 text-sm font-semibold text-slate-900">{selectedLoan.tenCanBo || '—'}</p></div><div><p className="text-xs text-slate-400">Mục đích vay</p><p className="mt-1 text-sm font-semibold text-slate-900">{selectedLoan.mucDich || '—'}</p></div><div><p className="text-xs text-slate-400">Thời gian chờ</p><p className="mt-1 text-sm font-semibold text-slate-900">{getAgeInDays(selectedLoan.ngayTao)} ngày</p></div></div>
                 <div className="rounded-panel border border-amber-200 bg-amber-50/70 p-4"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-amber-950">Kết quả thẩm định</h3>{appraisal && <span className="text-xs font-semibold text-amber-800">{appraisal.khuyenNgh === 'DE_NGHI_DUYET' ? 'Đề nghị duyệt' : appraisal.khuyenNgh || 'Đã hoàn tất'}</span>}</div>{appraisalLoading ? <div className="mt-3 h-10 animate-pulse rounded bg-amber-100" /> : appraisal ? <div className="mt-3 grid grid-cols-2 gap-3 text-xs text-amber-900"><div><span className="text-amber-700">Điểm rủi ro</span><strong className="mt-1 block text-base">{appraisal.diemRuiRo}</strong></div><div><span className="text-amber-700">Tỷ lệ nợ/thu nhập</span><strong className="mt-1 block text-base">{appraisal.tyLeNoThuNhap != null ? `${(appraisal.tyLeNoThuNhap * 100).toFixed(1)}%` : '—'}</strong></div></div> : <p className="mt-2 text-xs leading-5 text-amber-800">Chưa có dữ liệu thẩm định. Hãy xem chi tiết trước khi quyết định.</p>}</div>
                 <ApprovalAdvisorPanel advisor={advisor} loading={advisorLoading} onApply={handleApplyAdvisor} />
+                <section className="rounded-panel border border-slate-200 bg-slate-50 p-4" aria-labelledby="control-tower-title">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-500"><Activity size={14} /> AI Credit Decision Control Tower</p>
+                      <h3 id="control-tower-title" className="mt-1 text-sm font-semibold text-slate-900">Bằng chứng, kiểm soát và sức khỏe AI</h3>
+                    </div>
+                    <span className="rounded-full border border-jade-200 bg-jade-50 px-2 py-1 text-[10px] font-semibold text-jade-800">Read-only</span>
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-slate-500" aria-label="Luồng kiểm soát AI"><span className="rounded-full bg-slate-200 px-2 py-1">Evidence Context</span><ArrowRight size={12} /><span className="rounded-full bg-slate-200 px-2 py-1">Rule Engine</span><ArrowRight size={12} /><span className="rounded-full bg-jade-100 px-2 py-1 text-jade-800">Decision Assurance</span><ArrowRight size={12} /><span className="rounded-full bg-amber-100 px-2 py-1 text-amber-800">Human review</span></div>
+                  <p className="mt-3 text-[11px] text-slate-500">Telemetry là số liệu runtime trong bộ nhớ của backend, không phải lịch sử production; sẽ reset khi backend khởi động lại.</p>
+                  <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                    <div className="rounded-control border border-slate-200 bg-white p-3"><p className="text-[10px] uppercase tracking-wide text-slate-400">Decision Assurance</p><p className="mt-1 text-sm font-semibold text-slate-900">{assurance?.nhan ?? 'Chưa chạy'}</p><p className="mt-1 text-[11px] text-slate-500">{assurance?.coTheChotQuyetDinh ? 'Có thể chốt sau kiểm tra' : 'Cần người xem xét'}</p></div>
+                    <div className="rounded-control border border-slate-200 bg-white p-3"><p className="text-[10px] uppercase tracking-wide text-slate-400">Evidence lineage</p><p className="mt-1 text-sm font-semibold text-slate-900">{lineageChecks.length === 0 ? 'Chưa có cảnh báo' : `${lineageChecks.length} điểm cần truy vết`}</p><p className="mt-1 text-[11px] text-slate-500">Rule Engine · thẩm định · hồ sơ gốc</p></div>
+                    <div className="rounded-control border border-slate-200 bg-white p-3"><div className="flex items-start justify-between gap-2"><p className="text-[10px] uppercase tracking-wide text-slate-400">AI governance</p><button type="button" onClick={() => void refreshGovernance()} className="text-[10px] font-semibold text-jade-700 hover:text-jade-900">Làm mới</button></div><p className="mt-1 text-sm font-semibold text-slate-900">{governance ? `${governance.geminiSuccesses}/${governance.geminiRequests} Gemini` : 'Chưa có telemetry'}</p><p className="mt-1 text-[11px] text-slate-500">{governance ? `P95 ${Math.round(governance.p95LatencyMs)} ms · fallback ${governance.fallbacks}` : 'Số liệu runtime trong bộ nhớ'}</p></div>
+                  </div>
+                  {lineageChecks.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-slate-700">Mở evidence lineage ({lineageChecks.length})</summary><ul className="mt-2 space-y-2">{lineageChecks.map((check) => <li key={check.ma} className="rounded-control border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"><strong>{check.nhan}</strong><p className="mt-1 leading-5">{check.chiTiet}</p><p className="mt-1 text-[10px] text-amber-800">Nguồn: ApprovalAdvisor Rule Engine · cần đối chiếu hồ sơ gốc · trạng thái {check.trangThai}</p></li>)}</ul></details>}
+                </section>
                 {can(PERM.APPROVE_LOAN) && <CreditCopilotPanel result={copilot} loading={copilotLoading} error={copilotError} onAnalyze={() => void handleRunCopilot()} />}
                 <div className="grid gap-2 sm:grid-cols-2">
                   <Button variant="outline" onClick={() => selectedLoan && void handleOpenScenario(selectedLoan)} leftIcon={<Sparkles size={16} />}>Mô phỏng phương án</Button>

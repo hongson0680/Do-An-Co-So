@@ -119,6 +119,27 @@ public class PortfolioStressBranch
     public decimal DuNoBiAnhHuong { get; set; }
 }
 
+public class PortfolioStressRiskBriefResult
+{
+    public string KichBan { get; set; } = string.Empty;
+    public string TenKichBan { get; set; } = string.Empty;
+    public decimal MucDoPhanTram { get; set; }
+    public string NguonPhanTich { get; set; } = "RULE_ENGINE_FALLBACK";
+    public bool AiEnabled { get; set; }
+    public CreditAnalysisMetadata Metadata { get; set; } = new();
+    public string TomTat { get; set; } = string.Empty;
+    public List<string> UuTienRasoat { get; set; } = new();
+    public List<PortfolioStressRiskBriefBranch> ChiNhanhCanChuY { get; set; } = new();
+    public List<string> CauHoiQuanTri { get; set; } = new();
+}
+
+public class PortfolioStressRiskBriefBranch
+{
+    public string ChiNhanh { get; set; } = string.Empty;
+    public string NhanDinh { get; set; } = string.Empty;
+    public string MucDo { get; set; } = "CAN_XEM_XET";
+}
+
 public class CreditPolicyLabRequest
 {
     public decimal DtiCanhBao { get; set; } = 0.40m;

@@ -198,7 +198,7 @@ public sealed class CreditFileIntegrityService : ICreditFileIntegrityService
             _telemetry?.RecordFallback();
             result.Metadata.ProcessingTimeMs = stopwatch.ElapsedMilliseconds;
             result.Metadata.FallbackUsed = true;
-            result.Metadata.FallbackReason = ex.GetType().Name;
+            result.Metadata.FallbackReason = GeminiFailureReason.From(ex);
             return result;
         }
     }

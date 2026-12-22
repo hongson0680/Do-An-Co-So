@@ -39,6 +39,9 @@ const Dashboard = () => {
   const [stressLoading, setStressLoading] = useState(false);
   const [stressError, setStressError] = useState('');
   const [stressResult, setStressResult] = useState<import('../../../api/dashboard.api').PortfolioStressResult | null>(null);
+  const [stressBrief, setStressBrief] = useState<import('../../../api/dashboard.api').PortfolioStressRiskBriefResult | null>(null);
+  const [stressBriefLoading, setStressBriefLoading] = useState(false);
+  const [stressBriefError, setStressBriefError] = useState('');
   const [policyValues, setPolicyValues] = useState({ dtiCanhBao: 45, dtiTuChoi: 65, ltvCanhBao: 80, ltvToiDa: 90, hanMucL1: 700_000_000 });
   const [policyLoading, setPolicyLoading] = useState(false);
   const [policyError, setPolicyError] = useState('');
@@ -80,12 +83,30 @@ const Dashboard = () => {
     try {
       const response = await dashboardApi.runPortfolioStressTest({ kichBan: stressScenario, mucDoPhanTram: stressPercent });
       setStressResult(response.data);
+      setStressBrief(null);
+      setStressBriefError('');
     } catch (err: unknown) {
       const responseError = err as { response?: { data?: { message?: string } }; message?: string };
       setStressError(responseError.response?.data?.message || responseError.message || 'Không thể chạy stress test.');
       setStressResult(null);
     } finally {
       setStressLoading(false);
+    }
+  };
+
+  const generateStressBrief = async () => {
+    if (!stressResult) return;
+    setStressBriefLoading(true);
+    setStressBriefError('');
+    try {
+      const response = await dashboardApi.generatePortfolioStressBrief({ kichBan: stressScenario, mucDoPhanTram: stressPercent });
+      setStressBrief(response.data);
+    } catch (err: unknown) {
+      const responseError = err as { response?: { data?: { message?: string } }; message?: string };
+      setStressBriefError(responseError.response?.data?.message || responseError.message || 'Không thể tạo Risk Brief.');
+      setStressBrief(null);
+    } finally {
+      setStressBriefLoading(false);
     }
   };
 
@@ -371,6 +392,20 @@ const Dashboard = () => {
             <div className="rounded-panel border border-slate-200 bg-white p-4"><h3 className="text-sm font-semibold text-slate-950">Ảnh hưởng theo chi nhánh</h3><p className="mt-1 text-xs text-slate-500">Xếp theo dư nợ bị ảnh hưởng</p><div className="mt-4 space-y-3">{stressResult.theoChiNhanh.length === 0 ? <p className="text-sm text-slate-500">Chưa có chi nhánh bị ảnh hưởng.</p> : stressResult.theoChiNhanh.map((branch) => <div key={branch.chiNhanh}><div className="flex items-center justify-between gap-3 text-xs"><span className="truncate font-medium text-slate-700">{branch.chiNhanh}</span><span className="shrink-0 font-semibold tabular-nums text-slate-950">{moneyCompact(branch.duNoBiAnhHuong)}</span></div><div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-amber-500" style={{ width: `${Math.max((branch.duNoBiAnhHuong / Math.max(stressResult.tongDuNoBiAnhHuong, 1)) * 100, 3)}%` }} /></div><p className="mt-1 text-[11px] text-slate-400">{branch.soHoSoBiAnhHuong} hồ sơ</p></div>)}</div></div>
           </div>
           <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500"><ShieldAlert size={15} className="mt-0.5 shrink-0 text-navy-600" />Đây là phân tích độ nhạy dựa trên dữ liệu hệ thống, không phải dự báo xác suất vỡ nợ. Hồ sơ thiếu dữ liệu cần thiết được loại khỏi phép tính, không thay bằng số giả.</p>
+          <div className="mt-5 border-t border-slate-200 pt-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div><h3 className="text-sm font-semibold text-slate-950">Gemini Portfolio Risk Brief</h3><p className="mt-1 text-xs text-slate-500">Tạo bản tóm tắt quản trị từ kết quả mô phỏng hiện tại. Chỉ đọc, không thay đổi dữ liệu.</p></div>
+              <button type="button" onClick={() => void generateStressBrief()} disabled={stressBriefLoading} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-control bg-[#123B5D] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#0B253A] disabled:cursor-wait disabled:opacity-60"><Activity size={15} />{stressBriefLoading ? 'Đang tạo Risk Brief...' : 'Tạo Risk Brief'}</button>
+            </div>
+            {stressBriefError && <div role="alert" className="mt-3 rounded-control border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{stressBriefError}</div>}
+            {stressBrief && <div className="mt-4 rounded-panel border border-slate-200 bg-white p-4 motion-safe:animate-[page-enter_220ms_var(--ease-enter)]">
+              <div className="flex flex-wrap items-center justify-between gap-2"><span className={`rounded-full border px-2 py-1 text-[10px] font-semibold ${stressBrief.aiEnabled ? 'border-jade-200 bg-jade-50 text-jade-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>{stressBrief.aiEnabled ? 'Gemini + Rule Engine' : 'Rule Engine fallback'}</span><span className="text-[11px] text-slate-500">{stressBrief.metadata.processingTimeMs ?? 0} ms · Read-only</span></div>
+              <p className="mt-3 text-sm leading-6 text-slate-800">{stressBrief.tomTat}</p>
+              {stressBrief.metadata.fallbackReason && <p className="mt-2 text-xs text-amber-700">{stressBrief.metadata.fallbackReason}</p>}
+              <div className="mt-4 grid gap-4 lg:grid-cols-3"><div><h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Ưu tiên rà soát</h4><ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-slate-700">{stressBrief.uuTienRasoat.map((item) => <li key={item}>{item}</li>)}</ul></div><div><h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Chi nhánh cần chú ý</h4><ul className="mt-2 space-y-2 text-xs leading-5 text-slate-700">{stressBrief.chiNhanhCanChuY.map((item) => <li key={item.chiNhanh} className="rounded-control bg-slate-50 p-2"><strong>{item.chiNhanh}</strong><span className="block text-slate-500">{item.nhanDinh}</span></li>)}</ul></div><div><h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Câu hỏi quản trị</h4><ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-slate-700">{stressBrief.cauHoiQuanTri.map((item) => <li key={item}>{item}</li>)}</ul></div></div>
+              <p className="mt-4 border-t border-slate-100 pt-3 text-[11px] text-slate-500">Gemini chỉ diễn giải kết quả stress test do backend tính; kết quả cần cán bộ tín dụng rà soát.</p>
+            </div>}
+          </div>
         </div>}
       </section>}
 

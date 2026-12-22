@@ -58,7 +58,7 @@ const CreditCopilotPanel = ({ result, loading, error, onAnalyze }: Props) => {
             {' '}Model: {result.metadata.modelVersion} · Rule: {result.metadata.ruleVersion}
             {result.metadata.processingTimeMs != null && ` · ${result.metadata.processingTimeMs} ms`}.
           </p>
-          {result.metadata.fallbackReason && <p className="text-[11px] text-amber-700">Lý do fallback: {result.metadata.fallbackReason}</p>}
+          {result.metadata.fallbackReason && <p className="text-[11px] leading-5 text-amber-700">{result.metadata.fallbackReason}</p>}
 
           <div className="credit-copilot-summary rounded-control border border-violet-200 bg-white/80 p-4">
             <p className="text-sm leading-6 text-slate-800">{result.tomTat}</p>

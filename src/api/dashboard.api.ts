@@ -77,6 +77,30 @@ export interface PortfolioStressResult {
   theoChiNhanh: Array<{ chiNhanh: string; soHoSoBiAnhHuong: number; duNoBiAnhHuong: number }>;
 }
 
+export interface PortfolioStressRiskBriefResult {
+  kichBan: PortfolioStressScenario;
+  tenKichBan: string;
+  mucDoPhanTram: number;
+  nguonPhanTich: string;
+  aiEnabled: boolean;
+  metadata: {
+    provider: string;
+    modelVersion: string;
+    ruleVersion: string;
+    promptVersion: string;
+    isReadOnly: boolean;
+    requiresHumanReview: boolean;
+    fallbackUsed: boolean;
+    fallbackReason?: string | null;
+    processingTimeMs?: number | null;
+    limitations: string[];
+  };
+  tomTat: string;
+  uuTienRasoat: string[];
+  chiNhanhCanChuY: Array<{ chiNhanh: string; nhanDinh: string; mucDo: string }>;
+  cauHoiQuanTri: string[];
+}
+
 export interface CreditPolicyLabRequest {
   dtiCanhBao: number;
   dtiTuChoi: number;
@@ -128,4 +152,7 @@ export const dashboardApi = {
 
   runCreditPolicyLab: (data: CreditPolicyLabRequest) =>
     apiClient.post<CreditPolicyLabResult>('/dashboard/credit-policy-lab', data),
+
+  generatePortfolioStressBrief: (data: PortfolioStressRequest) =>
+    apiClient.post<PortfolioStressRiskBriefResult>('/dashboard/portfolio-stress-brief', data),
 };

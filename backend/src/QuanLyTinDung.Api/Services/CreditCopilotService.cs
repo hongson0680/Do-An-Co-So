@@ -106,7 +106,7 @@ public sealed class CreditCopilotService : ICreditCopilotService
             var isTimeout = ex is TimeoutException or OperationCanceledException;
             _telemetry?.RecordGeminiFailure(stopwatch.ElapsedMilliseconds, isTimeout, false);
             _telemetry?.RecordFallback();
-            return WithProcessingMetadata(fallback, stopwatch.ElapsedMilliseconds, ex.GetType().Name);
+            return WithProcessingMetadata(fallback, stopwatch.ElapsedMilliseconds, GeminiFailureReason.From(ex));
         }
     }
 
